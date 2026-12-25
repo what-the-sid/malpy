@@ -221,7 +221,7 @@ malpy.load_package(__name__)
 ```
 
 Python caches the translated files, so only the first import is slow, and errors show your Malayalam
-line.
+line. [FastAPI in Malpy](https://github.com/what-the-sid/fastapi) is a full library written this way.
 
 ## Work on the project
 
