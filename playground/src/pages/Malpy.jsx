@@ -1,168 +1,342 @@
-import React, { useState } from "react";
-import { motion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Editor from "../malpy/Editor";
+import { EXAMPLES, loadFiles, saveFiles } from "../malpy/files";
+import { GUIDE } from "../malpy/language";
+import { useMalpy } from "../malpy/useMalpy";
 
-export default function MalpyShowcase() {
-  const [malCode, setMalCode] = useState(
-    `ith namaskaram():\n    name "Sidharth" aanu\n    kaanikyuka f"Hello {name}!"\n\nnamaskaram()`,
+const STATUS = {
+  loading: "Loading Python…",
+  ready: "Python ready",
+  running: "Running…",
+  failed: "Python did not load. Check your connection and reload.",
+};
+const RUN_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ Enter" : "Ctrl Enter";
+
+const smallScreen = () => window.matchMedia("(max-width: 860px)").matches;
+
+function download(name, code) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([code], { type: "text/plain" }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+/** Drag, or use the arrow keys, to resize. `value` is a percentage. */
+function Splitter({ vertical, value, onChange, label }) {
+  const drag = (event) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const box = event.currentTarget.parentElement.getBoundingClientRect();
+    const at = vertical
+      ? (event.clientX - box.left) / box.width
+      : (event.clientY - box.top) / box.height;
+    onChange(Math.min(80, Math.max(20, at * 100)));
+  };
+  const nudge = (event) => {
+    const step = { ArrowLeft: -4, ArrowUp: -4, ArrowRight: 4, ArrowDown: 4 }[event.key];
+    if (step) onChange(Math.min(80, Math.max(20, value + step)));
+  };
+  return (
+    <div
+      role="separator"
+      tabIndex={0}
+      aria-label={label}
+      aria-orientation={vertical ? "vertical" : "horizontal"}
+      aria-valuenow={Math.round(value)}
+      onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+      onPointerMove={drag}
+      onKeyDown={nudge}
+      className={`splitter ${vertical ? "splitter-x" : "splitter-y"}`}
+    />
   );
-  const [pyCode, setPyCode] = useState("");
-  const [output, setOutput] = useState("");
-  const [loading, setLoading] = useState(false);
+}
 
-  const API_URL = "https://malpy-backend.onrender.com";
+export default function Malpy() {
+  const [files, setFiles] = useState(loadFiles);
+  const [open, setOpen] = useState("hello.mal");
+  const [side, setSide] = useState(() => (smallScreen() ? null : "files")); // files | guide | null
+  const [pane, setPane] = useState("mal"); // which editor small screens show
+  const [problem, setProblem] = useState("");
+  const [cursor, setCursor] = useState([1, 1]);
+  const [output, setOutput] = useState([]);
+  const [input, setInput] = useState("");
+  const [across, setAcross] = useState(56);
+  const [down, setDown] = useState(68);
 
-  const handleTranslateToPython = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/to_py`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: malCode }),
-      });
-      const data = await res.json();
-      setPyCode(data.translated || "Error: " + data.detail);
-    } catch (err) {
-      setPyCode(String(err));
-    } finally {
-      setLoading(false);
-    }
+  const mal = useRef(null);
+  const py = useRef(null);
+  const outputBox = useRef(null);
+  // The pane edited last is the source; the other one follows it.
+  const source = useRef({ side: "mal", code: files["hello.mal"] });
+  const timer = useRef(null);
+  const errorTimer = useRef(null);
+
+  const store = useCallback((name, code) => {
+    setFiles((old) => {
+      const next = { ...old, [name]: code };
+      saveFiles(next);
+      return next;
+    });
+  }, []);
+
+  const editorFor = (which) => (which === "mal" ? mal : py).current;
+  const print = (kind, text) =>
+    setOutput((old) => {
+      const last = old.at(-1);
+      if (last?.kind === kind && kind === "text") {
+        return [...old.slice(0, -1), { kind, text: last.text + text }];
+      }
+      return [...old, { kind, text }];
+    });
+
+  const { status, translate, run, restart } = useMalpy({
+    onTranslated({ source: from, text, error }) {
+      if (text || !error) {
+        editorFor(from === "mal" ? "py" : "mal").setText(text);
+        if (from === "py") store(open, text);
+      }
+      editorFor(from === "mal" ? "py" : "mal").showError("");
+      // Wait for a pause, so a half-typed word is not called a mistake.
+      clearTimeout(errorTimer.current);
+      errorTimer.current = setTimeout(() => {
+        editorFor(from).showError(error);
+        setProblem(error);
+      }, error ? 900 : 0);
+    },
+    onOutput: (text) => print("text", text),
+    onDone({ source: from, error, truncated, seconds }) {
+      clearTimeout(errorTimer.current);
+      if (truncated) print("note", "Output is too long, so the rest is hidden.");
+      if (error) {
+        print("error", error);
+        editorFor(from).showError(error);
+        setProblem(error);
+      } else {
+        print("note", `Finished in ${seconds.toFixed(2)} s`);
+      }
+    },
+  });
+
+  // Show the opened file, and translate it once the worker is there.
+  useEffect(() => {
+    mal.current.setText(source.current.code);
+    translate("mal", source.current.code);
+  }, [translate]);
+
+  useEffect(() => {
+    outputBox.current.scrollTop = outputBox.current.scrollHeight;
+  }, [output]);
+
+  const edit = (which) => (code) => {
+    source.current = { side: which, code };
+    if (which === "mal") store(open, code);
+    clearTimeout(timer.current);
+    clearTimeout(errorTimer.current);
+    timer.current = setTimeout(() => translate(which, code), 250);
   };
 
-  const handleTranslateToMalayalam = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/to_mal`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: pyCode }),
-      });
-      const data = await res.json();
-      setMalCode(data.translated || "Error: " + data.detail);
-    } catch (err) {
-      setMalCode(String(err));
-    } finally {
-      setLoading(false);
-    }
+  const openFile = (name, code = files[name]) => {
+    clearTimeout(timer.current);
+    clearTimeout(errorTimer.current);
+    source.current = { side: "mal", code };
+    setOpen(name);
+    setOutput([]);
+    mal.current.setText(code);
+    mal.current.link(null);
+    py.current.link(null);
+    translate("mal", code);
+    if (smallScreen()) setSide(null);
   };
 
-  const handleRunPython = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/run_py`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: pyCode }),
-      });
-      const data = await res.json();
-      setOutput(data.output || "Executed successfully.");
-    } catch (err) {
-      setOutput(String(err));
-    } finally {
-      setLoading(false);
+  const insert = (template) => {
+    setPane("mal");
+    if (smallScreen()) setSide(null);
+    mal.current.insert(template);
+  };
+
+  const newFile = () => {
+    let number = 1;
+    while (files[`program${number}.mal`] !== undefined) number += 1;
+    store(`program${number}.mal`, "");
+    openFile(`program${number}.mal`, "");
+    mal.current.goTo(1);
+  };
+
+  const removeFile = (name) => {
+    if (EXAMPLES[name] !== undefined) {
+      store(name, EXAMPLES[name]);
+      if (name === open) openFile(name, EXAMPLES[name]);
+      return;
     }
+    if (files[name].trim() && !window.confirm(`Delete ${name}? This cannot be undone.`)) return;
+    const next = { ...files };
+    delete next[name];
+    setFiles(next);
+    saveFiles(next);
+    if (name === open) openFile("hello.mal", next["hello.mal"]);
+  };
+
+  const start = () => {
+    if (status !== "ready") return;
+    setOutput([]);
+    clearTimeout(timer.current);
+    translate(source.current.side, source.current.code); // in case an edit is pending
+    run(source.current.side, source.current.code, input);
+  };
+
+  const stop = () => {
+    restart();
+    print("note", "Stopped");
+    translate(source.current.side, source.current.code);
+  };
+
+  const follow = (which) => (line, column) => {
+    setCursor([line, column]);
+    editorFor(which).link(null);
+    editorFor(which === "mal" ? "py" : "mal").link(line);
+  };
+
+  const errorLine = Number(/^Line (\d+):/.exec(problem)?.[1]) || null;
+  const jump = () => {
+    setPane(source.current.side);
+    editorFor(source.current.side).goTo(errorLine);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-gray-800 text-gray-100 py-12 px-4 md:px-16">
-      <motion.h1
-        className="text-4xl md:text-5xl font-extrabold text-center mb-10 bg-gradient-to-r from-blue-400 to-teal-400 text-transparent bg-clip-text"
-        initial={{ opacity: 0, y: -30 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        Malpy Playground: Malayalam ↔ Python Translator
-      </motion.h1>
-
-      <div className="grid md:grid-cols-2 gap-8">
-        {/* Malayalam Editor */}
-        <div className="bg-gray-800 rounded-2xl p-5 shadow-xl border border-gray-700">
-          <h2 className="text-2xl font-semibold mb-3 text-blue-300">
-            Malayalam (.mal)
-          </h2>
-          <textarea
-            value={malCode}
-            onChange={(e) => setMalCode(e.target.value)}
-            className="w-full h-72 p-3 border border-gray-700 rounded-lg bg-gray-900 text-gray-100 font-mono text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"
-          />
+    <div className="ide">
+      <nav className="rail" aria-label="Side panel">
+        {[["files", "Files"], ["guide", "Guide"]].map(([key, name]) => (
           <button
-            onClick={handleTranslateToPython}
-            disabled={loading}
-            className="mt-4 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg font-semibold transition disabled:opacity-50"
+            key={key}
+            aria-pressed={side === key}
+            onClick={() => setSide(side === key ? null : key)}
           >
-            {loading ? "Translating..." : "Translate → Python"}
+            {name}
           </button>
+        ))}
+      </nav>
+
+      {side && (
+        <aside className="side" aria-label={side === "files" ? "Files" : "Guide"}>
+          {side === "files" ? (
+            <>
+              <header>
+                <h2>Files</h2>
+                <button className="link" onClick={newFile}>New file</button>
+              </header>
+              <ul>
+                {Object.keys(files).map((name) => {
+                  const example = EXAMPLES[name];
+                  const changed = example !== undefined && example !== files[name];
+                  return (
+                    <li key={name} className={name === open ? "file current" : "file"}>
+                      <button aria-current={name === open} onClick={() => openFile(name)}>
+                        {name}
+                      </button>
+                      {(changed || example === undefined) && (
+                        <button className="link" aria-label={`${changed ? "Reset" : "Delete"} ${name}`} onClick={() => removeFile(name)}>
+                          {changed ? "Reset" : "Delete"}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="hint">Files are kept in this browser only.</p>
+            </>
+          ) : (
+            <>
+              <header><h2>Guide</h2></header>
+              <p className="hint">Click a line to insert it. Any normal Python works too.</p>
+              {GUIDE.map(([title, rows]) => (
+                <section key={title}>
+                  <h3>{title}</h3>
+                  {rows.map(([malayalam, python, template]) => (
+                    <button key={malayalam} className="phrase" onClick={() => insert(template)}>
+                      <code>{malayalam}</code>
+                      <code>{python}</code>
+                    </button>
+                  ))}
+                </section>
+              ))}
+            </>
+          )}
+        </aside>
+      )}
+
+      <main className="work" style={{ "--down": `${down}%` }}>
+        <div className="editors" data-pane={pane} style={{ "--across": `${across}%` }}>
+          <section className="pane pane-mal">
+            <div className="bar">
+              <button className="tab" aria-pressed={pane === "mal"} onClick={() => setPane("mal")}>{open}</button>
+              <button className="tab other" aria-pressed={pane === "py"} onClick={() => setPane("py")}>Python</button>
+              <span className="grow" />
+              <button className="link" onClick={() => download(open, files[open])}>Download</button>
+              {status === "running" ? (
+                <button className="run stop" onClick={stop}>Stop</button>
+              ) : (
+                <button className="run" onClick={start} disabled={status !== "ready"} title={RUN_KEY}>
+                  Run <kbd>{RUN_KEY}</kbd>
+                </button>
+              )}
+            </div>
+            <Editor ref={mal} language="mal" label="Malayalam code" onEdit={edit("mal")} onCursor={follow("mal")} onRun={start} />
+          </section>
+
+          <Splitter vertical value={across} onChange={setAcross} label="Resize editors" />
+
+          <section className="pane pane-py">
+            <div className="bar">
+              <span className="tab" aria-pressed="true">{open.replace(/\.mal$/, ".py")}</span>
+              <span className="grow" />
+              <span className="hint">Edit either side</span>
+            </div>
+            <Editor ref={py} language="py" label="Python code" onEdit={edit("py")} onCursor={follow("py")} onRun={start} />
+          </section>
         </div>
 
-        {/* Python Editor */}
-        <div className="bg-gray-800 rounded-2xl p-5 shadow-xl border border-gray-700">
-          <h2 className="text-2xl font-semibold mb-3 text-green-300">
-            Python (.py)
-          </h2>
-          <textarea
-            value={pyCode}
-            onChange={(e) => setPyCode(e.target.value)}
-            className="w-full h-72 p-3 border border-gray-700 rounded-lg bg-gray-900 text-gray-100 font-mono text-sm focus:ring-2 focus:ring-green-500 outline-none resize-none"
-          />
-          <div className="flex flex-wrap gap-2 mt-4">
-            <button
-              onClick={handleTranslateToMalayalam}
-              disabled={loading}
-              className="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg font-semibold transition disabled:opacity-50"
-            >
-              {loading ? "Translating..." : "← Translate to Malayalam"}
-            </button>
-            <button
-              onClick={handleRunPython}
-              disabled={loading}
-              className="bg-yellow-500 hover:bg-yellow-600 text-gray-900 px-4 py-2 rounded-lg font-semibold transition disabled:opacity-50"
-            >
-              {loading ? "Running..." : "▶ Run Python"}
-            </button>
-          </div>
+        <Splitter value={down} onChange={setDown} label="Resize output" />
+
+        <div className="console">
+          <section>
+            <div className="bar">
+              <h2>Output</h2>
+              <span className="grow" />
+              {output.length > 0 && <button className="link" onClick={() => setOutput([])}>Clear</button>}
+            </div>
+            <div ref={outputBox} className="output" role="log" tabIndex={0} aria-label="Output">
+              {output.length === 0 && (
+                <p className="note">Press Run to see what your program prints.</p>
+              )}
+              {output.map((part, i) => (
+                <pre key={i} className={part.kind}>{part.text}</pre>
+              ))}
+            </div>
+          </section>
+          <section className="stdin">
+            <div className="bar"><h2>Input</h2></div>
+            <textarea
+              aria-label="Input for chodikkuka, one answer per line"
+              placeholder="Answers for chodikkuka(), one per line"
+              value={input}
+              spellCheck={false}
+              onChange={(event) => setInput(event.target.value)}
+            />
+          </section>
         </div>
-      </div>
+      </main>
 
-      {/* Output */}
-      <div className="mt-10 bg-gray-800 border border-gray-700 rounded-2xl p-5 shadow-lg">
-        <h3 className="text-xl font-semibold mb-3 text-yellow-400">Output</h3>
-        <pre className="bg-gray-900 p-3 rounded-lg min-h-[80px] text-sm text-gray-200 font-mono whitespace-pre-wrap">
-          {output || "No output yet..."}
-        </pre>
-      </div>
-
-      {/* Documentation */}
-      <div className="mt-12 bg-gray-800 border border-gray-700 rounded-2xl p-6 shadow-lg">
-        <h2 className="text-3xl font-bold mb-4 text-purple-300">
-          📘 Malpy Syntax Guide
-        </h2>
-        <ul className="list-disc ml-6 space-y-2 text-gray-300">
-          <li>
-            <code>ith function_name():</code> → Define a function
-          </li>
-          <li>
-            <code>x 5 aanu</code> → Assign a value (<code>x = 5</code>)
-          </li>
-          <li>
-            <code>num 5 aanengil:</code> → If condition (
-            <code>if num == 5:</code>)
-          </li>
-          <li>
-            <code>athupole num 10 aayal:</code> → Else if (
-            <code>elif num == 10:</code>)
-          </li>
-          <li>
-            <code>allengil:</code> → Else
-          </li>
-          <li>
-            <code>kaanikyuka "Hello"</code> → Print statement
-          </li>
-          <li>
-            <code>x vitto</code> → Return x
-          </li>
-        </ul>
-      </div>
-
-      <footer className="text-center text-gray-500 mt-10 text-sm">
-        © 2025 Malpy by Sid
+      <footer className="status">
+        <span className={`dot ${status}`} />
+        <span role="status">{STATUS[status]}</span>
+        {problem ? (
+          <button className="problem" onClick={jump} disabled={!errorLine}>
+            {errorLine ? `Line ${errorLine}: ` : ""}
+            {problem.split("\n").find((line) => line.startsWith("Pizhavu"))}
+          </button>
+        ) : null}
+        <span className="grow" />
+        <span className="position">Line {cursor[0]}, column {cursor[1]}</span>
       </footer>
     </div>
   );

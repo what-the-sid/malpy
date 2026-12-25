@@ -1,0 +1,171 @@
+// Highlighting and autocomplete for Malpy. The word list is read from malpy.py,
+// so a spelling added there shows up here as well.
+import { snippetCompletion } from "@codemirror/autocomplete";
+import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
+import source from "../../../runner/malpy.py?raw";
+
+function readTable(name) {
+  const body = source.split(`\n${name} = {`)[1].split("\n}")[0];
+  return Object.fromEntries(
+    [...body.matchAll(/^\s+"(\w+)": \[([^\]]*)\]/gm)].map(([, meaning, words]) => [
+      meaning,
+      [...words.matchAll(/"([^"]+)"/g)].map((m) => m[1]),
+    ]),
+  );
+}
+
+const VOCABULARY = readTable("VOCABULARY");
+const FUNCTIONS = readTable("FUNCTIONS");
+const VALUES = ["True", "False", "None"];
+
+const kinds = new Map();
+for (const [meaning, words] of Object.entries(VOCABULARY)) {
+  for (const word of words) kinds.set(word, VALUES.includes(meaning) ? "atom" : "keyword");
+}
+for (const words of Object.values(FUNCTIONS)) {
+  for (const word of words) kinds.set(word, "builtin");
+}
+const PYTHON =
+  /^(?:and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/;
+
+export const malpyLanguage = StreamLanguage.define({
+  name: "malpy",
+  startState: () => ({ quote: null, defining: false }),
+  copyState: (state) => ({ ...state }),
+  token(stream, state) {
+    if (state.quote) {
+      while (!stream.eol()) {
+        if (stream.match(state.quote)) {
+          state.quote = null;
+          return "string";
+        }
+        if (stream.next() === "\\") stream.next();
+      }
+      if (state.quote.length === 1) state.quote = null;
+      return "string";
+    }
+    if (stream.eatSpace()) return null;
+    if (stream.match(/^#.*/)) return "comment";
+    const opening = stream.match(/^[rbuft]{0,2}('''|"""|'|")/i);
+    if (opening) {
+      state.quote = opening[1];
+      return "string";
+    }
+    if (stream.match(/^\.?\d[\w.]*/)) return "number";
+    const word = stream.match(/^[\p{L}_][\p{L}\p{M}\p{N}_\u200c\u200d]*/u);
+    if (word) {
+      const text = word[0];
+      if (state.defining) {
+        state.defining = false;
+        return "def";
+      }
+      const kind = kinds.get(text) ?? (PYTHON.test(text) ? "keyword" : null);
+      state.defining = [...VOCABULARY.def, ...VOCABULARY.class, "def", "class"].includes(text);
+      if (kind) return kind;
+      return stream.peek() === "(" ? "variableName.function" : "variableName";
+    }
+    stream.next();
+    return "operator";
+  },
+  languageData: { commentTokens: { line: "#" }, closeBrackets: { brackets: ["(", "[", "{", "'", '"'] } },
+  indent(state, textAfter, context) {
+    // One level deeper after a line that ends in ':'. While Enter is handled
+    // the new line does not exist yet, so the text before the cursor counts.
+    const { doc } = context.state;
+    let line = context.lineAt(context.pos, -1);
+    if (context.simulatedBreak == null) line = doc.lineAt(Math.max(0, line.from - 1));
+    while (!line.text.trim() && line.from > 0) line = doc.lineAt(line.from - 1);
+    const base = /^\s*/.exec(line.text)[0].length;
+    return /:\s*(#.*)?$/.test(line.text) ? base + 4 : base;
+  },
+  tokenTable: { def: tags.definition(tags.variableName) },
+});
+
+export const highlighting = syntaxHighlighting(
+  HighlightStyle.define([
+    { tag: [tags.keyword, tags.modifier, tags.operatorKeyword], color: "var(--gold)", fontWeight: "600" },
+    { tag: [tags.string, tags.special(tags.string)], color: "var(--leaf)" },
+    { tag: [tags.number, tags.atom, tags.bool, tags.null], color: "var(--hibiscus)" },
+    { tag: tags.comment, color: "var(--muted)", fontStyle: "italic" },
+    {
+      tag: [
+        tags.definition(tags.variableName),
+        tags.function(tags.variableName),
+        tags.function(tags.definition(tags.variableName)),
+        tags.definition(tags.className),
+        tags.standard(tags.variableName),
+      ],
+      color: "var(--lagoon)",
+    },
+    { tag: [tags.operator, tags.punctuation], color: "var(--muted)" },
+  ]),
+);
+
+// The guide panel and the autocomplete list share these.
+export const GUIDE = [
+  ["Basics", [
+    ["peru \"Sid\" aanu", "peru = \"Sid\"", "${1:peru} ${2:value} aanu"],
+    ["kaanikyuka peru", "print(peru)", "kaanikyuka ${1:value}"],
+    ["peru chodikkuka(\"Peru? \") aanu", "peru = input(\"Peru? \")", "${1:peru} chodikkuka(\"${2:Peru?} \") aanu"],
+  ]],
+  ["Conditions", [
+    ["x 5 aanengil:", "if x == 5:", "${1:x} ${2:5} aanengil:\n    ${3:vittekku}"],
+    ["x > 5 aanengil:", "if x > 5:", "${1:x} > ${2:5} aanengil:\n    ${3:vittekku}"],
+    ["allengil x 10 aanengil:", "elif x == 10:", "allengil ${1:x} ${2:10} aanengil:\n    ${3:vittekku}"],
+    ["allengil:", "else:", "allengil:\n    ${1:vittekku}"],
+    ["x 5 allengil:", "if x != 5:", "${1:x} ${2:5} allengil:\n    ${3:vittekku}"],
+    ["pattika il x undengil:", "if x in pattika:", "${1:pattika} il ${2:x} undengil:\n    ${3:vittekku}"],
+  ]],
+  ["Loops", [
+    ["1 muthal 10 vare oro i:", "for i in range(1, 11):", "${1:1} muthal ${2:10} vare oro ${3:i}:\n    ${4:vittekku}"],
+    ["pattika ile oro item:", "for item in pattika:", "${1:pattika} ile oro ${2:item}:\n    ${3:vittekku}"],
+    ["5 thavana:", "for _ in range(5):", "${1:5} thavana:\n    ${2:vittekku}"],
+    ["x < 5 aayirikkumbol:", "while x < 5:", "${1:x} < ${2:5} aayirikkumbol:\n    ${3:vittekku}"],
+    ["x 5 aakunnathuvare:", "while x != 5:", "${1:x} ${2:5} aakunnathuvare:\n    ${3:vittekku}"],
+  ]],
+  ["Functions", [
+    ["ith add(a, b):", "def add(a, b):", "ith ${1:add}(${2:a}):\n    ${3:a} vitto"],
+    ["a + b vitto", "return a + b", "${1:value} vitto"],
+    ["math il ninnu sqrt konduvaa", "from math import sqrt", "${1:math} il ninnu ${2:sqrt} konduvaa"],
+  ]],
+  ["Errors", [
+    ["sramikku:  pizhachaal:", "try:  except:", "sramikku:\n    ${1:vittekku}\npizhachaal:\n    ${2:vittekku}"],
+  ]],
+];
+
+const PLAIN_NAMES = {
+  assign: "=", return: "return", import: "import", print: "print()", if: "if", if_has: "if … in",
+  else: "else / or", if_has_not: "if … not in", elif: "elif", while: "while", until: "while not",
+  times: "repeat", each: "for each", of: "of (for loop)", in: "in", from: "from (range)",
+  to: "to (range)", out_of: "from … import",
+};
+
+const words = Object.entries({ ...VOCABULARY, ...FUNCTIONS }).flatMap(([meaning, spellings]) =>
+  spellings
+    // the first Manglish spelling and the Malayalam ones; not every variant
+    .filter((word, i) => i === 0 || /[\u0d00-\u0d7f]/.test(word))
+    .map((word) => ({
+      label: word,
+      detail: PLAIN_NAMES[meaning] ?? meaning,
+      type: FUNCTIONS[meaning] ? "function" : "keyword",
+      boost: 1,
+    })),
+);
+const snippets = GUIDE.flatMap(([, rows]) =>
+  rows.map(([mal, py, template]) =>
+    snippetCompletion(template, { label: mal, detail: py, type: "text" }),
+  ),
+);
+
+export function completeMalpy(context) {
+  const word = context.matchBefore(/[\p{L}\p{M}_][\p{L}\p{M}\p{N}_]*/u);
+  if (!word && !context.explicit) return null;
+  const inside = context.state.doc.lineAt(context.pos).text.slice(0, context.pos - context.state.doc.lineAt(context.pos).from);
+  if (/^\s*#/.test(inside) || (inside.match(/["']/g) ?? []).length % 2) return null;
+  return {
+    from: word ? word.from : context.pos,
+    options: /^\s*\S*$/.test(inside) ? [...words, ...snippets] : words,
+    validFor: /^[\p{L}\p{M}\p{N}_]*$/u,
+  };
+}

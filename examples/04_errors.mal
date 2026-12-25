@@ -1,0 +1,14 @@
+# try / except, repeat, while
+sramikku:
+    kaanikyuka 10 / 0
+pizhachaal ZeroDivisionError:
+    kaanikyuka "0 kondu harikkaan pattilla"
+
+3 thavana:
+    kaanikyuka "hi", end=" "
+kaanikyuka
+
+n 3 aanu
+n 0 aakunnathuvare:
+    kaanikyuka n
+    n -= 1

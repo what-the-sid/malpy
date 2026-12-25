@@ -1,9 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from malpy import translate_mallang, translate_python
-import io
-import contextlib
+from malpy import explain_error, translate_mallang, translate_python
 
 app = FastAPI(title="Malpy API")
 app.add_middleware(
@@ -25,7 +23,7 @@ def to_python(req: CodeRequest):
         translated = translate_mallang(req.code)
         return {"translated": translated}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=explain_error(e, req.code))
 
 
 @app.post("/to_mal")
@@ -34,15 +32,4 @@ def to_malayalam(req: CodeRequest):
         translated = translate_python(req.code)
         return {"translated": translated}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
-@app.post("/run_py")
-def run_python(req: CodeRequest):
-    try:
-        buffer = io.StringIO()
-        with contextlib.redirect_stdout(buffer):
-            exec(req.code, {})
-        return {"output": buffer.getvalue() or "Executed successfully."}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=explain_error(e, req.code))

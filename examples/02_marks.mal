@@ -1,0 +1,13 @@
+# Loops and conditions
+marks {"Anu": 92, "Biju": 48, "Chithra": 30} aanu
+
+marks.items() ile oro peru, mark:
+    mark >= 80 aanengil:
+        kaanikyuka peru, "A grade"
+    allengil mark >= 40 aanengil:
+        kaanikyuka peru, "pass"
+    allengil:
+        kaanikyuka peru, "veendum sramikku"
+
+marks il "Dev" illengil:
+    kaanikyuka "Dev ee class-il illa"

@@ -1,0 +1,7 @@
+# Recursion
+ith factorial(n):
+    n 0 aanengil:
+        1 vitto
+    n * factorial(n - 1) vitto
+
+kaanikyuka factorial(5)

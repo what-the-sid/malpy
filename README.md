@@ -1,0 +1,176 @@
+# Malpy
+
+**Write Python in Malayalam**, in Manglish or in Malayalam script.
+
+**[Try it in your browser](https://what-the-sid.github.io/malpy/)**. There is nothing to install.
+
+![The Malpy editor, with Malayalam code on the left and the matching Python on the right](docs/editor-dark.jpg)
+
+<table>
+<tr><th>Manglish</th><th>മലയാളം</th><th>Python</th></tr>
+<tr>
+<td>
+
+```
+ith vaayikku(mark):
+    mark > 40 aanengil:
+        "pass" vitto
+    allengil:
+        "fail" vitto
+
+kaanikyuka vaayikku(75)
+```
+
+</td>
+<td>
+
+```
+ഇത് വായിക്കു(mark):
+    mark > 40 ആണെങ്കിൽ:
+        "pass" വിട്ടോ
+    അല്ലെങ്കിൽ:
+        "fail" വിട്ടോ
+
+കാണിക്കുക വായിക്കു(75)
+```
+
+</td>
+<td>
+
+```python
+def vaayikku(mark):
+    if mark > 40:
+        return "pass"
+    else:
+        return "fail"
+
+print(vaayikku(75))
+```
+
+</td>
+</tr>
+</table>
+
+## Learn it in three rules
+
+1. **The last word says what the line does**, just as in spoken Malayalam.
+   `x 5 aanu` means "x is 5". `x 5 aanengil:` means "if x is 5".
+2. **Two things side by side in a condition means "equal".**
+   For anything else, use the usual symbols: `x > 5 aanengil:`.
+3. **Everything else is Python.** If you don't know the Malayalam word, write the
+   Python one. You can mix both in the same line.
+
+## The editor
+
+- Type on either side. The Malayalam and the Python stay in step as you type.
+- Put the cursor on a line to see the matching line in the other language.
+- Mistakes are underlined and explained in Manglish.
+- Autocomplete suggests Malayalam words, and the Guide inserts whole patterns.
+- <kbd>⌘ Enter</kbd> or <kbd>Ctrl Enter</kbd> runs the program. Stop ends a loop that never finishes.
+
+Programs run inside your own browser, using [Pyodide](https://pyodide.org). Your code is
+never sent to a server, and your files are saved only in that browser.
+
+## Language reference
+
+### Values and output
+
+| Malpy | Python |
+| --- | --- |
+| `peru "Sid" aanu` | `peru = "Sid"` |
+| `kaanikyuka peru, 5` | `print(peru, 5)` |
+| `peru chodikkuka("Peru? ") aanu` | `peru = input("Peru? ")` |
+| `sheri`, `thettu`, `onnumilla` | `True`, `False`, `None` |
+| `neelam(x)`, `akkam(x)`, `dasamsham(x)`, `vaakku(x)` | `len(x)`, `int(x)`, `float(x)`, `str(x)` |
+
+### Conditions
+
+| Malpy | Python |
+| --- | --- |
+| `x 5 aanengil:` | `if x == 5:` |
+| `x 5 allengil:` | `if x != 5:` |
+| `x > 5 um y < 3 aanengil:` | `if x > 5 and y < 3:` |
+| `x 5 allengil y 3 aanengil:` | `if x == 5 or y == 3:` |
+| `allengil x 10 aanengil:` or `athupole x 10 aayal:` | `elif x == 10:` |
+| `allengil:` | `else:` |
+| `pattika il x undengil:` | `if x in pattika:` |
+| `pattika il x illengil:` | `if x not in pattika:` |
+| `alla x` | `not x` |
+
+`allengil` does three jobs, as it does in Malayalam: on its own it is `else`, between two
+conditions it is `or`, and at the end of a condition it is "if not".
+
+### Loops
+
+| Malpy | Python |
+| --- | --- |
+| `1 muthal 10 vare oro i:` | `for i in range(1, 11):` (10 is included) |
+| `pattika ile oro item:` | `for item in pattika:` |
+| `5 thavana:` | `for _ in range(5):` |
+| `x < 5 aayirikkumbol:` | `while x < 5:` |
+| `x 5 aakunnathuvare:` | `while x != 5:` (until x is 5) |
+| `nirthu`, `thudaruka`, `vittekku` | `break`, `continue`, `pass` |
+
+### Functions, modules and errors
+
+| Malpy | Python |
+| --- | --- |
+| `ith add(a, b):` | `def add(a, b):` |
+| `a + b vitto` | `return a + b` |
+| `vargam Aana:` | `class Aana:` |
+| `math konduvaa` | `import math` |
+| `math il ninnu sqrt konduvaa` | `from math import sqrt` |
+| `sramikku:`, `pizhachaal ValueError:`, `avasaanam:` | `try:`, `except ValueError:`, `finally:` |
+
+Every word also has a Malayalam-script form, and many accept other common spellings, such as
+`aanenkil`. The full list is the `VOCABULARY` table in [`runner/malpy.py`](runner/malpy.py).
+
+### Good to know
+
+- These words are reserved, so avoid them as variable names. When translating Python that
+  uses one, Malpy adds an underscore: `il` becomes `il_`.
+- Spaces matter next to brackets: `x[0] 5 aanu` sets an item, while `x [0] aanu` makes a list.
+
+## Use it from the command line
+
+You need Python 3.10 or newer, and nothing else.
+
+```bash
+git clone https://github.com/what-the-sid/malpy.git
+cd malpy/runner
+python malpy.py run ../examples/01_factorial.mal     # run a program
+python malpy.py to_py ../examples/01_factorial.mal   # Malayalam to Python
+python malpy.py to_mal malpy.py                      # Python to Malayalam
+```
+
+There are more programs in [`examples`](examples).
+
+## Work on the project
+
+| Path | What it is |
+| --- | --- |
+| `runner/malpy.py` | The whole language: words, translator, error messages, command line |
+| `runner/test_malpy.py` | Tests |
+| `runner/main.py` | Optional web API that translates only (`/to_py`, `/to_mal`) |
+| `playground/` | The editor, built with React and CodeMirror |
+| `examples/` | Sample programs with their expected output |
+
+```bash
+cd runner && python -m unittest                  # tests
+cd playground && npm install && npm run dev      # editor at localhost:5173
+```
+
+Every push to `main` runs the tests and publishes the editor to GitHub Pages.
+
+**Adding a word or a spelling:** add it to `VOCABULARY` in `runner/malpy.py`. The translator,
+highlighting and autocomplete all read that table. If a word sounds unnatural to you,
+please open an issue; suggestions from Malayalam speakers are the most useful contribution.
+
+**How it works:** Malpy splits the source into tokens, so text inside quotes and comments is
+never changed, then rewrites one statement at a time. Line numbers stay the same, which is
+how errors point at your Malayalam line.
+
+## Ezhuth
+
+The same site has the start of [Ezhuth](https://what-the-sid.github.io/malpy/ezhuth/), a converter
+between Unicode Malayalam and older font-based text. It only knows four vowels so far.
