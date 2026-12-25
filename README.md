@@ -62,7 +62,8 @@ print(vaayikku(75))
 
 ## The editor
 
-- Short lessons teach by drawing, and check what your program really drew.
+- Ten short lessons go from a first line to a pookalam written in Python. They check what
+  your program really drew.
 - Type on either side. The Malayalam and the Python stay in step as you type.
 - Put the cursor on a line to see the matching line in the other language.
 - Programs can draw. Watch it happen, replay it, or save the picture.
@@ -190,7 +191,7 @@ There are more programs in [`examples`](examples).
 
 ```bash
 cd runner && python -m unittest                  # tests for the language
-cd playground && npm install && npm test         # tests for the lessons
+cd playground && npm install && npm test         # tests for the lessons (uses python3)
 cd playground && npm install && npm run dev      # editor at localhost:5173
 ```
 

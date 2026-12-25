@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LESSONS } from "./lessons";
+import { LESSONS, praise } from "./lessons";
 
 const reveal = (element) => element?.scrollIntoView({ block: "end" });
 
@@ -27,8 +27,8 @@ function Question({ question }) {
   return (
     <section>
       <h3>Aadyam aalochikkoo</h3>
-      <p>{question.ask}</p>
-      <pre>{question.code}</pre>
+      <p><Words>{question.ask}</Words></p>
+      {question.code && <pre>{question.code}</pre>}
       <div className="options">
         {question.options.map((option, i) => (
           <button
@@ -50,35 +50,45 @@ function Question({ question }) {
 }
 
 /** The list of lessons and, below it, the one that is open. */
-export default function LessonPanel({ open, finished, result, onOpen, onStart }) {
+export default function LessonPanel({ open, finished, result, changed, onOpen, onStart, onReset }) {
   const at = LESSONS.findIndex((lesson) => lesson.file === open);
   const lesson = LESSONS[at];
   const next = LESSONS[at + 1];
   return (
     <>
-      <header><h2>Lessons</h2></header>
-      <ol>
-        {LESSONS.map(({ file, title }, i) => (
-          <li key={file} className={file === open ? "file current" : "file"}>
-            <button aria-current={file === open} onClick={() => onOpen(file)}>{i + 1}. {title}</button>
-            {finished.includes(file) && <span className="good">Kazhinju</span>}
-          </li>
-        ))}
-      </ol>
+      <header>
+        <h2>Lessons</h2>
+        <span className="hint">{finished.length} / {LESSONS.length}</span>
+      </header>
+      <details key={`list ${open}`} open={!lesson}>
+        <summary>Ellaa paadangalum</summary>
+        <ol>
+          {LESSONS.map(({ file, title }, i) => (
+            <li key={file} className={file === open ? "file current" : "file"}>
+              <button aria-current={file === open} onClick={() => onOpen(file)}>{i + 1}. {title}</button>
+              {finished.includes(file) && <span className="good">Kazhinju</span>}
+            </li>
+          ))}
+        </ol>
+      </details>
       {!lesson && <p className="hint">Oru paadam thiranjedukkoo. Onnaamathethil thudangaam.</p>}
       {lesson && (
-        <article key={lesson.file} className="lesson">
+        <article key={`lesson ${open}`} className="lesson">
+          <h3>{at + 1}. {lesson.title}</h3>
           {lesson.text.map((text) => <p key={text}><Words>{text}</Words></p>)}
           <Question question={lesson.question} />
           <section>
             <h3>Ini cheythu nokkoo</h3>
             <p><Words>{lesson.task}</Words></p>
-            <p className="hint">Code maatti Run amarthuka.</p>
+            <p className="hint">
+              Code maatti Run amarthuka.
+              {changed && <button className="link" onClick={onReset}>Aadyam muthal thudangaam</button>}
+            </p>
             <button className="run start" onClick={onStart}>Code ezhuthuka</button>
             <div ref={result ? reveal : null}>
               {result && (
                 <p className={result.hint ? "again" : "good"}>
-                  <Words>{result.hint || "Sheriyaayi! Ee paadam kazhinju."}</Words>
+                  <Words>{result.hint || praise(lesson)}</Words>
                 </p>
               )}
               {finished.includes(lesson.file) && next && (

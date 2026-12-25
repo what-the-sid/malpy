@@ -3,7 +3,7 @@ import Drawing from "../malpy/Drawing";
 import Editor from "../malpy/Editor";
 import { EXAMPLES, loadFiles, saveFiles } from "../malpy/files";
 import { GUIDE, isDrawing } from "../malpy/language";
-import { LESSONS, loadFinished, saveFinished } from "../malpy/lessons";
+import { LESSONS, loadFinished, praise, saveFinished } from "../malpy/lessons";
 import LessonPanel from "../malpy/LessonPanel";
 import { useMalpy } from "../malpy/useMalpy";
 
@@ -126,17 +126,17 @@ export default function Malpy() {
         setProblem(error);
       } else {
         print("note", `Finished in ${seconds.toFixed(2)} s`);
-        checkLesson();
+        checkLesson(from);
       }
     },
   });
 
-  const checkLesson = () => {
+  const checkLesson = (from) => {
     const lesson = LESSONS.find(({ file }) => file === open);
     if (!lesson) return;
-    const hint = lesson.check(drawn.current, files[open]);
+    const hint = lesson.check(drawn.current, files[open], from);
     setResult({ hint });
-    print(hint ? "hint-text" : "good", hint ? hint.replaceAll("`", "") : "Sheriyaayi! Ee paadam kazhinju.");
+    print(hint ? "hint-text" : "good", hint ? hint.replaceAll("`", "") : praise(lesson));
     if (!hint && !finished.includes(open)) {
       setFinished([...finished, open]);
       saveFinished([...finished, open]);
@@ -169,6 +169,7 @@ export default function Malpy() {
     setPane("mal");
     setOutput([]);
     setResult(null);
+    drawing.current?.clear();
     mal.current.setText(code);
     mal.current.link(null);
     py.current.link(null);
@@ -257,6 +258,8 @@ export default function Malpy() {
               result={result}
               onOpen={(name) => openFile(name)}
               onStart={() => setSide(null)}
+              changed={files[open] !== EXAMPLES[open]}
+              onReset={() => removeFile(open)}
             />
           ) : side === "files" ? (
             <>
@@ -265,7 +268,7 @@ export default function Malpy() {
                 <button className="link" onClick={newFile}>New file</button>
               </header>
               <ul>
-                {Object.keys(files).map((name) => {
+                {Object.keys(files).filter((name) => !LESSONS.some(({ file }) => file === name)).map((name) => {
                   const example = EXAMPLES[name];
                   const changed = example !== undefined && example !== files[name];
                   return (
