@@ -2,6 +2,8 @@ import factorial from "../../../examples/01_factorial.mal?raw";
 import marks from "../../../examples/02_marks.mal?raw";
 import malayalam from "../../../examples/03_malayalam.mal?raw";
 import errors from "../../../examples/04_errors.mal?raw";
+import square from "../../../examples/05_square.mal?raw";
+import pookalam from "../../../examples/06_pookalam.mal?raw";
 
 const HELLO = `# Malayalam-il code ezhuthaam!
 ith namaskaram(peru):
@@ -17,6 +19,8 @@ koottukar ile oro peru:
 `;
 
 export const EXAMPLES = {
+  "pookalam.mal": pookalam,
+  "square.mal": square,
   "hello.mal": HELLO,
   "factorial.mal": factorial,
   "marks.mal": marks,

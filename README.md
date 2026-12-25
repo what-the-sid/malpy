@@ -4,7 +4,7 @@
 
 **[Try it in your browser](https://what-the-sid.github.io/malpy/)**. There is nothing to install.
 
-![The Malpy editor, with Malayalam code on the left and the matching Python on the right](docs/editor-dark.jpg)
+![The Malpy editor: Malayalam code, the matching Python, and the pookalam it draws](docs/editor-dark.jpg)
 
 <table>
 <tr><th>Manglish</th><th>മലയാളം</th><th>Python</th></tr>
@@ -64,6 +64,7 @@ print(vaayikku(75))
 
 - Type on either side. The Malayalam and the Python stay in step as you type.
 - Put the cursor on a line to see the matching line in the other language.
+- Programs can draw. Watch it happen, replay it, or save the picture.
 - Mistakes are underlined and explained in Manglish.
 - Autocomplete suggests Malayalam words, and the Guide inserts whole patterns.
 - <kbd>⌘ Enter</kbd> or <kbd>Ctrl Enter</kbd> runs the program. Stop ends a loop that never finishes.
@@ -111,6 +112,37 @@ conditions it is `or`, and at the end of a condition it is "if not".
 | `x 5 aakunnathuvare:` | `while x != 5:` (until x is 5) |
 | `nirthu`, `thudaruka`, `vittekku` | `break`, `continue`, `pass` |
 
+### Drawing
+
+Start with `chithram konduvaa` ("bring a picture"). It is Python's own
+[turtle](https://docs.python.org/3/library/turtle.html), so what you learn here works
+in any Python.
+
+```
+chithram konduvaa
+
+niram neela
+4 thavana:
+    munnottu 120
+    valathottu 90
+```
+
+| Malpy | Python |
+| --- | --- |
+| `munnottu 100`, `pinnottu 100` | `forward(100)`, `backward(100)` |
+| `valathottu 90`, `idathottu 90` | `right(90)`, `left(90)` |
+| `vattam 50`, `pulli 20` | `circle(50)`, `dot(20)` |
+| `pokuka 0, 100`, `thirichuvaa` | `goto(0, 100)`, `home()` |
+| `uyarthu`, `thaazhthu` | `penup()`, `pendown()` |
+| `niram chuvappu`, `kanam 4` | `color("red")`, `pensize(4)` |
+| `niraykku`, `niranju` | `begin_fill()`, `end_fill()` |
+| `pashchathalam neela`, `ezhuthu "Onam"` | `bgcolor("blue")`, `write("Onam")` |
+| `vegam 10`, `olikku` | `speed(10)`, `hideturtle()` |
+
+The colours are `chuvappu`, `pacha`, `manja`, `neela`, `vella`, `karuppu`, `orange`, `violet`
+and `thavittu`. Any other colour works in quotes, such as `niram "#e0ac4c"`. Drawing words and
+colours are only special in programs that have `chithram konduvaa`.
+
 ### Functions, modules and errors
 
 | Malpy | Python |
@@ -123,7 +155,7 @@ conditions it is `or`, and at the end of a condition it is "if not".
 | `sramikku:`, `pizhachaal ValueError:`, `avasaanam:` | `try:`, `except ValueError:`, `finally:` |
 
 Every word also has a Malayalam-script form, and many accept other common spellings, such as
-`aanenkil`. The full list is the `VOCABULARY` table in [`runner/malpy.py`](runner/malpy.py).
+`aanenkil`. The full list is in the `VOCABULARY` and `DRAWING` tables in [`runner/malpy.py`](runner/malpy.py).
 
 ### Good to know
 
@@ -133,7 +165,7 @@ Every word also has a Malayalam-script form, and many accept other common spelli
 
 ## Use it from the command line
 
-You need Python 3.10 or newer, and nothing else.
+You need Python 3.10 or newer. Drawings also need its `tkinter` module, which most installers include.
 
 ```bash
 git clone https://github.com/what-the-sid/malpy.git

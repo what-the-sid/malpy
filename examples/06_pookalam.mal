@@ -1,0 +1,23 @@
+# Onam pookalam: flowers on top of flowers, the biggest first
+chithram konduvaa
+
+pashchathalam "#5a3a22"
+vegam 10
+
+ith ithal(valippam):
+    niraykku
+    2 thavana:
+        vattam valippam, 60
+        idathottu 120
+    niranju
+
+poovukal [(190, chuvappu), (155, orange), (120, manja), (85, vella), (50, violet)] aanu
+
+poovukal ile oro valippam, nira:
+    niram vella, nira
+    16 thavana:
+        ithal(valippam)
+        idathottu 360 / 16
+
+pulli 26, manja
+olikku

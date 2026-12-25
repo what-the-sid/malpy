@@ -17,15 +17,22 @@ function readTable(name) {
 
 const VOCABULARY = readTable("VOCABULARY");
 const FUNCTIONS = readTable("FUNCTIONS");
+const DRAWING = readTable("DRAWING");
+const COLOURS = readTable("COLOURS");
 const VALUES = ["True", "False", "None"];
 
 const kinds = new Map();
 for (const [meaning, words] of Object.entries(VOCABULARY)) {
   for (const word of words) kinds.set(word, VALUES.includes(meaning) ? "atom" : "keyword");
 }
-for (const words of Object.values(FUNCTIONS)) {
+for (const words of Object.values({ ...FUNCTIONS, ...DRAWING })) {
   for (const word of words) kinds.set(word, "builtin");
 }
+for (const word of Object.values(COLOURS).flat()) kinds.set(word, "atom");
+
+const drawingImport = new RegExp(`^\\s*(${VOCABULARY.turtle.join("|")}|turtle|from turtle|import turtle)\\s`, "m");
+export const isDrawing = (code) => drawingImport.test(`${code}\n`);
+
 const PYTHON =
   /^(?:and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/;
 
@@ -129,6 +136,19 @@ export const GUIDE = [
     ["a + b vitto", "return a + b", "${1:value} vitto"],
     ["math il ninnu sqrt konduvaa", "from math import sqrt", "${1:math} il ninnu ${2:sqrt} konduvaa"],
   ]],
+  ["Drawing", [
+    ["chithram konduvaa", "from turtle import *", "chithram konduvaa\n"],
+    ["munnottu 100", "forward(100)", "munnottu ${1:100}"],
+    ["valathottu 90", "right(90)", "valathottu ${1:90}"],
+    ["idathottu 90", "left(90)", "idathottu ${1:90}"],
+    ["vattam 50", "circle(50)", "vattam ${1:50}"],
+    ["pulli 20, manja", "dot(20, \"yellow\")", "pulli ${1:20}, ${2:manja}"],
+    ["niram chuvappu", "color(\"red\")", "niram ${1:chuvappu}"],
+    ["kanam 4", "pensize(4)", "kanam ${1:4}"],
+    ["niraykku  niranju", "begin_fill()  end_fill()", "niraykku\n${1:vattam 50}\nniranju"],
+    ["uyarthu  thaazhthu", "penup()  pendown()", "uyarthu\n${1:pokuka 0, 100}\nthaazhthu"],
+    ["ezhuthu \"Onam\"", "write(\"Onam\")", "ezhuthu \"${1:Onam}\""],
+  ]],
   ["Errors", [
     ["sramikku:  pizhachaal:", "try:  except:", "sramikku:\n    ${1:vittekku}\npizhachaal:\n    ${2:vittekku}"],
   ]],
@@ -138,17 +158,17 @@ const PLAIN_NAMES = {
   assign: "=", return: "return", import: "import", print: "print()", if: "if", if_has: "if … in",
   else: "else / or", if_has_not: "if … not in", elif: "elif", while: "while", until: "while not",
   times: "repeat", each: "for each", of: "of (for loop)", in: "in", from: "from (range)",
-  to: "to (range)", out_of: "from … import",
+  turtle: "drawing words", to: "to (range)", out_of: "from … import",
 };
 
-const words = Object.entries({ ...VOCABULARY, ...FUNCTIONS }).flatMap(([meaning, spellings]) =>
+const words = Object.entries({ ...VOCABULARY, ...FUNCTIONS, ...DRAWING, ...COLOURS }).flatMap(([meaning, spellings]) =>
   spellings
     // the first Manglish spelling and the Malayalam ones; not every variant
     .filter((word, i) => i === 0 || /[\u0d00-\u0d7f]/.test(word))
     .map((word) => ({
       label: word,
-      detail: PLAIN_NAMES[meaning] ?? meaning,
-      type: FUNCTIONS[meaning] ? "function" : "keyword",
+      detail: PLAIN_NAMES[meaning] ?? (DRAWING[meaning] ? `${meaning}()` : meaning),
+      type: FUNCTIONS[meaning] || DRAWING[meaning] ? "function" : "keyword",
       boost: 1,
     })),
 );

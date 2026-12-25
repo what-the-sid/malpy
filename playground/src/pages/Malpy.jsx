@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Drawing from "../malpy/Drawing";
 import Editor from "../malpy/Editor";
 import { EXAMPLES, loadFiles, saveFiles } from "../malpy/files";
-import { GUIDE } from "../malpy/language";
+import { GUIDE, isDrawing } from "../malpy/language";
 import { useMalpy } from "../malpy/useMalpy";
 
 const STATUS = {
@@ -53,9 +54,9 @@ function Splitter({ vertical, value, onChange, label }) {
 
 export default function Malpy() {
   const [files, setFiles] = useState(loadFiles);
-  const [open, setOpen] = useState("hello.mal");
+  const [open, setOpen] = useState("pookalam.mal");
   const [side, setSide] = useState(() => (smallScreen() ? null : "files")); // files | guide | null
-  const [pane, setPane] = useState("mal"); // which editor small screens show
+  const [pane, setPane] = useState("mal"); // what small screens show: mal | py | drawing
   const [problem, setProblem] = useState("");
   const [cursor, setCursor] = useState([1, 1]);
   const [output, setOutput] = useState([]);
@@ -65,9 +66,10 @@ export default function Malpy() {
 
   const mal = useRef(null);
   const py = useRef(null);
+  const drawing = useRef(null);
   const outputBox = useRef(null);
   // The pane edited last is the source; the other one follows it.
-  const source = useRef({ side: "mal", code: files["hello.mal"] });
+  const source = useRef({ side: "mal", code: files["pookalam.mal"] });
   const timer = useRef(null);
   const errorTimer = useRef(null);
 
@@ -104,6 +106,11 @@ export default function Malpy() {
       }, error ? 900 : 0);
     },
     onOutput: (text) => print("text", text),
+    onDraw({ steps, full }) {
+      setPane("drawing");
+      drawing.current?.add(steps);
+      if (full) print("note", "The drawing is too long, so the rest is hidden.");
+    },
     onDone({ source: from, error, truncated, seconds }) {
       clearTimeout(errorTimer.current);
       if (truncated) print("note", "Output is too long, so the rest is hidden.");
@@ -140,6 +147,7 @@ export default function Malpy() {
     clearTimeout(errorTimer.current);
     source.current = { side: "mal", code };
     setOpen(name);
+    setPane("mal");
     setOutput([]);
     mal.current.setText(code);
     mal.current.link(null);
@@ -173,12 +181,13 @@ export default function Malpy() {
     delete next[name];
     setFiles(next);
     saveFiles(next);
-    if (name === open) openFile("hello.mal", next["hello.mal"]);
+    if (name === open) openFile("pookalam.mal", next["pookalam.mal"]);
   };
 
   const start = () => {
     if (status !== "ready") return;
     setOutput([]);
+    drawing.current?.clear();
     clearTimeout(timer.current);
     translate(source.current.side, source.current.code); // in case an edit is pending
     run(source.current.side, source.current.code, input);
@@ -196,6 +205,7 @@ export default function Malpy() {
     editorFor(which === "mal" ? "py" : "mal").link(line);
   };
 
+  const draws = isDrawing(files[open]);
   const errorLine = Number(/^Line (\d+):/.exec(problem)?.[1]) || null;
   const jump = () => {
     setPane(source.current.side);
@@ -265,34 +275,40 @@ export default function Malpy() {
       )}
 
       <main className="work" style={{ "--down": `${down}%` }}>
-        <div className="editors" data-pane={pane} style={{ "--across": `${across}%` }}>
-          <section className="pane pane-mal">
-            <div className="bar">
-              <button className="tab" aria-pressed={pane === "mal"} onClick={() => setPane("mal")}>{open}</button>
-              <button className="tab other" aria-pressed={pane === "py"} onClick={() => setPane("py")}>Python</button>
-              <span className="grow" />
-              <button className="link" onClick={() => download(open, files[open])}>Download</button>
-              {status === "running" ? (
-                <button className="run stop" onClick={stop}>Stop</button>
-              ) : (
-                <button className="run" onClick={start} disabled={status !== "ready"} title={RUN_KEY}>
-                  Run <kbd>{RUN_KEY}</kbd>
-                </button>
-              )}
-            </div>
-            <Editor ref={mal} language="mal" label="Malayalam code" onEdit={edit("mal")} onCursor={follow("mal")} onRun={start} />
-          </section>
+        <div className="stage">
+          <div className="editors" data-pane={draws || pane !== "drawing" ? pane : "mal"} style={{ "--across": `${across}%` }}>
+            <section className="pane pane-mal">
+              <div className="bar">
+                <button className="tab" aria-pressed={pane === "mal"} onClick={() => setPane("mal")}>{open}</button>
+                <button className="tab other" aria-pressed={pane === "py"} onClick={() => setPane("py")}>Python</button>
+                {draws && (
+                  <button className="tab other" aria-pressed={pane === "drawing"} onClick={() => setPane("drawing")}>Drawing</button>
+                )}
+                <span className="grow" />
+                <button className="link" onClick={() => download(open, files[open])}>Download</button>
+                {status === "running" ? (
+                  <button className="run stop" onClick={stop}>Stop</button>
+                ) : (
+                  <button className="run" onClick={start} disabled={status !== "ready"} title={RUN_KEY}>
+                    Run <kbd>{RUN_KEY}</kbd>
+                  </button>
+                )}
+              </div>
+              <Editor ref={mal} language="mal" label="Malayalam code" onEdit={edit("mal")} onCursor={follow("mal")} onRun={start} />
+            </section>
 
-          <Splitter vertical value={across} onChange={setAcross} label="Resize editors" />
+            <Splitter vertical value={across} onChange={setAcross} label="Resize editors" />
 
-          <section className="pane pane-py">
-            <div className="bar">
-              <span className="tab" aria-pressed="true">{open.replace(/\.mal$/, ".py")}</span>
-              <span className="grow" />
-              <span className="hint">Edit either side</span>
-            </div>
-            <Editor ref={py} language="py" label="Python code" onEdit={edit("py")} onCursor={follow("py")} onRun={start} />
-          </section>
+            <section className="pane pane-py">
+              <div className="bar">
+                <span className="tab" aria-pressed="true">{open.replace(/\.mal$/, ".py")}</span>
+                <span className="grow" />
+                <span className="hint">Edit either side</span>
+              </div>
+              <Editor ref={py} language="py" label="Python code" onEdit={edit("py")} onCursor={follow("py")} onRun={start} />
+            </section>
+          </div>
+          {draws && <Drawing key={open} ref={drawing} name={open} />}
         </div>
 
         <Splitter value={down} onChange={setDown} label="Resize output" />

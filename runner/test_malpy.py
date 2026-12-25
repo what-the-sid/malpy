@@ -3,8 +3,12 @@
 import ast
 import contextlib
 import io
+import json
 import pathlib
+import sys
+import types
 import unittest
+from unittest import mock
 
 from malpy import explain_error, run_code, translate_mallang, translate_python
 
@@ -70,6 +74,40 @@ TO_PYTHON = {
     "അവന്\u200d 1 ആണ്": "അവൻ = 1",  # old-style chillu
 }
 
+DRAWING_TO_PYTHON = {
+    "munnottu 100": "forward(100)",
+    "100 munnottu": "forward(100)",
+    "munnottu(100)": "forward(100)",
+    "munnottu (a + b) * 2": "forward((a + b) * 2)",
+    "valathottu 360 / n": "right(360 / n)",
+    "vattam 50, 60": "circle(50, 60)",
+    "olikku": "hideturtle()",
+    "niram chuvappu, manja": 'color("red", "yellow")',
+    "niram niram": "color(niram)",
+    "x [chuvappu, pacha] aanu": 'x = ["red", "green"]',
+    'ezhuthu "Onam"': 'write("Onam")',
+    "4 thavana: munnottu 5": "for _ in range(4): forward(5)",
+    "kaanikyuka niram": "print(niram)",
+    "മുന്നോട്ട് 100": "forward(100)",
+    "നിറം ചുവപ്പ്": 'color("red")',
+}
+ROOT = pathlib.Path(__file__).parent.parent
+
+
+def draw(code):
+    """Run a drawing with the browser's turtle and return its steps."""
+    steps = []
+    canvas = types.ModuleType("malpy_canvas")
+    canvas.send = lambda text: steps.extend(json.loads(text))
+    canvas.valid_colour = lambda name: name != "redd"
+    turtle = types.ModuleType("turtle")
+    with mock.patch.dict(sys.modules, malpy_canvas=canvas, turtle=turtle):
+        path = ROOT / "playground/src/malpy/turtle.py"
+        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), vars(turtle))
+        run_code(code)
+        turtle._flush()
+    return steps
+
 
 def run(code):
     out = io.StringIO()
@@ -92,11 +130,37 @@ class MalpyTest(unittest.TestCase):
                 self.assertEqual(translate_mallang(mal), py)
 
     def test_examples_run(self):
-        examples = pathlib.Path(__file__).parent.parent / "examples"
-        for path in sorted(examples.glob("*.mal")):
+        for path in sorted((ROOT / "examples").glob("*.mal")):
             with self.subTest(path.name):
-                expected = path.with_suffix(".txt").read_text(encoding="utf-8")
-                self.assertEqual(run(path.read_text(encoding="utf-8")), expected)
+                code, expected = path.read_text(encoding="utf-8"), path.with_suffix(".txt")
+                if "chithram konduvaa" in code:
+                    self.assertTrue(any(step[0] == "line" for step in draw(code)))
+                else:
+                    self.assertEqual(run(code), expected.read_text(encoding="utf-8"))
+
+    def test_drawing_words(self):
+        for mal, py in DRAWING_TO_PYTHON.items():
+            with self.subTest(mal):
+                self.assertEqual(translate_mallang(f"chithram konduvaa\n{mal}"),
+                                 f"from turtle import *\n{py}")
+
+    def test_drawing_words_need_the_import(self):
+        self.assertEqual(translate_mallang("kaanikyuka pacha, munnottu(1)"),
+                         "print(pacha, munnottu(1))")
+        self.assertEqual(translate_python("forward(1)"), "forward(1)")
+
+    def test_drawing_from_python(self):
+        python = 'from turtle import *\ncolor("red", "#fff")\nleft(90)\npenup()\npacha = 1'
+        malayalam = "chithram konduvaa\nniram chuvappu, \"#fff\"\nidathottu 90\nuyarthu\npacha 1 aanu"
+        self.assertEqual(translate_python(python), malayalam)
+        self.assertEqual(translate_mallang(malayalam), python)
+
+    def test_square_comes_back(self):
+        steps = draw("chithram konduvaa\n4 thavana:\n    munnottu 100\n    valathottu 90")
+        lines = [step for step in steps if step[0] == "line"]
+        self.assertEqual(len(lines), 4)
+        self.assertAlmostEqual(lines[-1][4], 0)
+        self.assertAlmostEqual(lines[-1][5], 0)
 
     def test_python_round_trip(self):
         """Python -> Malayalam -> Python must mean the same program."""
@@ -121,6 +185,8 @@ class MalpyTest(unittest.TestCase):
         self.assertIn("'vila'", explain("vila 5 aanu\nkaanikyuka vilaa"))
         self.assertIn("Line 1", explain('kaanikyuka "hi'))
         self.assertIn("Line 1", explain("x aanu"))
+        self.assertIn("chithram konduvaa", explain("munnottu 100"))
+        self.assertIn("'munnottu'", explain("chithram konduvaa\nmunotu 100"))
 
 
 if __name__ == "__main__":

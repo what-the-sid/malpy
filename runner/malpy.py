@@ -53,6 +53,8 @@ VOCABULARY = {
     "True": ["sheri", "seri", "ശരി"],
     "False": ["thettu", "thett", "തെറ്റ്"],
     "None": ["onnumilla", "ഒന്നുമില്ല"],
+    # `chithram konduvaa` -> from turtle import *
+    "turtle": ["chithram", "ചിത്രം"],
 }
 # Only translated when called, and only if the program does not define the name.
 FUNCTIONS = {
@@ -62,10 +64,45 @@ FUNCTIONS = {
     "float": ["dasamsham", "ദശാംശം"],
     "str": ["vaakku", "vakku", "വാക്ക്"],
 }
+# Drawing words and colours only count in programs that say `chithram konduvaa`.
+DRAWING = {
+    "forward": ["munnottu", "munnott", "മുന്നോട്ട്"],
+    "backward": ["pinnottu", "pinnott", "പിന്നോട്ട്"],
+    "right": ["valathottu", "valathott", "വലത്തോട്ട്"],
+    "left": ["idathottu", "idathott", "ഇടത്തോട്ട്"],
+    "circle": ["vattam", "വട്ടം"],
+    "dot": ["pulli", "പുള്ളി"],
+    "goto": ["pokuka", "പോകുക"],
+    "home": ["thirichuvaa", "thirichuva", "തിരിച്ചുവാ"],
+    "penup": ["uyarthu", "uyarthuka", "ഉയർത്തുക"],
+    "pendown": ["thaazhthu", "thazhthu", "താഴ്ത്തുക"],
+    "color": ["niram", "നിറം"],
+    "pensize": ["kanam", "കനം"],
+    "begin_fill": ["niraykku", "niraikku", "നിറയ്ക്കുക"],
+    "end_fill": ["niranju", "നിറഞ്ഞു"],
+    "bgcolor": ["pashchathalam", "paschathalam", "പശ്ചാത്തലം"],
+    "write": ["ezhuthu", "ezhuthuka", "എഴുതുക"],
+    "speed": ["vegam", "വേഗം"],
+    "hideturtle": ["olikku", "olikkuka", "ഒളിക്കുക"],
+}
+COLOURS = {
+    "red": ["chuvappu", "ചുവപ്പ്"],
+    "green": ["pacha", "pachcha", "പച്ച"],
+    "yellow": ["manja", "മഞ്ഞ"],
+    "blue": ["neela", "നീല"],
+    "white": ["vella", "വെള്ള"],
+    "black": ["karuppu", "കറുപ്പ്"],
+    "orange": ["orange", "ഓറഞ്ച്"],
+    "violet": ["violet", "വയലറ്റ്"],
+    "brown": ["thavittu", "തവിട്ട്"],
+}
 
 MEANING = {w: m for m, words in VOCABULARY.items() for w in words}
 FUNCTION = {w: f for f, words in FUNCTIONS.items() for w in words}
-SAY = {m: words[0] for m, words in {**VOCABULARY, **FUNCTIONS}.items()}
+DRAW = {w: d for d, words in DRAWING.items() for w in words}
+COLOUR = {w: c for c, words in COLOURS.items() for w in words}
+SAY = {m: words[0] for m, words in
+       {**VOCABULARY, **FUNCTIONS, **DRAWING, **COLOURS}.items()}
 
 # Meanings that are a plain word-for-word swap wherever they appear.
 PLAIN = {"class", "break", "continue", "pass", "try", "except", "finally", "def",
@@ -303,9 +340,24 @@ def _fields(text, convert):
     return "".join(out)
 
 
+def _draws(parts):
+    """True if a statement imports turtle, in either language."""
+    for part in parts:
+        words = [t for t in part if not _blank(t)]
+        if len(words) < 2 or "import" not in map(_meaning, (words[0], words[-1])):
+            if [t.text for t in words[:3]] == ["from", "turtle", "import"]:
+                return True
+        elif "turtle" in map(_meaning, words) \
+                or (words[0].text == "turtle" and len(words) > 2):
+            return True
+    return False
+
+
 def _translate(src, rewrite, words):
     parts = _statements(_lex(src))
-    defined = set()  # names the program itself defines
+    defined = set()  # names the program itself defines, so they are left alone
+    if not _draws(parts):
+        defined.update(DRAW, COLOUR, DRAWING)
     for part in parts:
         body = _trim(part)
         if len(body) < 3 or body[0].kind != "name":
@@ -328,7 +380,7 @@ def _translate(src, rewrite, words):
                 out.append("\n" * lost)
                 lost = 0
             continue
-        start, new = part.index(body[0]), rewrite(body, convert)
+        start, new = part.index(body[0]), rewrite(body, convert, defined)
         lost += _text(body).count("\n") - new.count("\n")
         out += [_text(part[:start]), new, _text(part[start + len(body) :])]
     return "".join(out)
@@ -337,6 +389,10 @@ def _translate(src, rewrite, words):
 # ------------------------------------------------------- Malayalam -> Python
 def _meaning(token):
     return MEANING.get(token.text) if token.kind == "name" else None
+
+
+def _next(tokens, i):
+    return next((t.text for t in tokens[i + 1 :] if not _blank(t)), "")
 
 
 def _words_to_py(tokens, defined):
@@ -354,8 +410,14 @@ def _words_to_py(tokens, defined):
                 text = "or"
             elif called and meaning == "print":
                 text = "print"
-            elif called and text in FUNCTION and text not in defined:
+            elif text in defined:
+                pass
+            elif called and text in FUNCTION:
                 text = FUNCTION[text]
+            elif called and text in DRAW:
+                text = DRAW[text]
+            elif text in COLOUR and _next(tokens, i) != "=":
+                text = f'"{COLOUR[text]}"'
         out.append(text)
         if not _blank(t):
             before = t.text
@@ -450,14 +512,30 @@ def _loop_source(tokens, convert, line):
                      "'1 muthal 10 vare oro i:'", line)
 
 
-def _to_py(s, convert):
+def _drawing_to_py(s, convert, defined):
+    """`munnottu 100`, `100 munnottu` or `olikku` -> a turtle call, else None."""
+    first, last = s[0].text, s[-1].text
+    if first in DRAW and first not in defined:
+        if len(s) > 1 and not _blank(s[1]) and not _wrapped(s[1:]):
+            return None  # part of a longer expression
+        word, body = first, _trim(s[1:])
+    elif last in DRAW and last not in defined and _blank(s[-2]) \
+            and _is_value_end(_trim(s[:-1])[-1]):
+        word, body = last, _trim(s[:-1])
+    else:
+        return None
+    inner = convert(body)
+    return DRAW[word] + (inner if _wrapped(body) else f"({inner})")
+
+
+def _to_py(s, convert, defined):
     first, last, line = _meaning(s[0]), _meaning(s[-1]), s[0].line
     top = _top_level(s)
 
     def block(header, colon):
         rest = _trim(s[colon + 1 :])
         gap = _text(s[colon + 1 : len(s) - len(rest)])
-        return f"{header}:{gap}{_to_py(rest, convert) if rest else ''}"
+        return f"{header}:{gap}{_to_py(rest, convert, defined) if rest else ''}"
 
     # Blocks that end in a Malayalam word: `<condition> aanengil:`
     each = None
@@ -510,6 +588,8 @@ def _to_py(s, convert):
             if _meaning(a) == "in" and _meaning(b) == "out_of":
                 module, names = _drop_hyphen(body[:i]), _trim(body[j + 1 :])
                 return f"from {_text(module)} import {_text(names)}"
+        if len(body) == 1 and _meaning(body[0]) == "turtle":
+            return "from turtle import *"
         return f"import {_text(body)}"
 
     if "print" in (first, last):
@@ -517,7 +597,7 @@ def _to_py(s, convert):
         inner = convert(body)
         return f"print{inner}" if _wrapped(body) else f"print({inner})"
 
-    return convert(s)
+    return _drawing_to_py(s, convert, defined) or convert(s)
 
 
 # ------------------------------------------------------- Python -> Malayalam
@@ -535,13 +615,15 @@ def _words_to_mal(tokens, defined):
             text = _f_string(text, lambda ts: _words_to_mal(ts, defined))
         elif t.kind == "name" and before != ".":
             called = i + 1 < len(tokens) and tokens[i + 1].text == "("
-            if text in _MAL_WORDS:
+            if text in _MAL_WORDS or (text in DRAW or text in COLOUR) and text not in defined:
                 text += "_"  # a Python name that is a Malayalam keyword
             elif text in PLAIN:
                 text = SAY[text]
             elif text == "or":
                 text = SAY["else"]
             elif called and text in FUNCTIONS and text not in defined:
+                text = SAY[text]
+            elif called and text in DRAWING and text not in defined:
                 text = SAY[text]
         out.append(text)
         if not _blank(t):
@@ -610,7 +692,18 @@ def _block_to_mal(s, colon, convert):
     return convert(s[:colon])
 
 
-def _to_mal(s, convert):
+def _name_colours(tokens, defined):
+    """Arguments that are exactly "red", "green"... become colour words."""
+    out, top = list(tokens), _top_level(tokens)
+    for n, (i, t) in enumerate(top):
+        alone = all(b.text == "," for _, b in top[max(n - 1, 0) : n] + top[n + 1 : n + 2])
+        word = SAY[t.text[1:-1]] if t.kind == "string" and t.text[1:-1] in COLOURS else None
+        if word and alone and word not in defined:
+            out[i] = Token("op", word, t.line)
+    return out
+
+
+def _to_mal(s, convert, defined):
     first, top = s[0].text, _top_level(s)
 
     if first in BLOCK_WORDS:
@@ -619,7 +712,7 @@ def _to_mal(s, convert):
             rest = _trim(s[colon + 1 :])
             gap = _text(s[colon + 1 : len(s) - len(rest)])
             return (f"{_block_to_mal(s, colon, convert)}:{gap}"
-                    f"{_to_mal(rest, convert) if rest else ''}")
+                    f"{_to_mal(rest, convert, defined) if rest else ''}")
 
     if first == "return":
         return f"{convert(_trim(s[1:]))} {SAY['return']}".lstrip()
@@ -631,8 +724,17 @@ def _to_mal(s, convert):
             return f"{SAY['print']} {convert(inner)}"
         return SAY["print"] + convert(s[1:])
 
+    if first in DRAWING and first not in defined and _wrapped(s[1:]):
+        inner = _name_colours(_trim(s[2:-1]), defined)
+        if not inner:
+            return SAY[first]
+        if inner[0].text != "(" and all(t.kind not in ("newline", "comment") for t in s):
+            return f"{SAY[first]} {convert(inner)}"
+
     if first == "import":
         return f"{_text(_trim(s[1:]))} {SAY['import']}"
+    if [t.text for _, t in top] == ["from", "turtle", "import", "*"]:
+        return f"{SAY['turtle']} {SAY['import']}"
     if first == "from":
         at = next((i for i, t in top if t.text == "import"), None)
         if at and s[2].kind == "name":  # relative imports stay as they are
@@ -681,6 +783,20 @@ _EXPLAIN = {
 }
 
 
+def _drawing_hint(code, line):
+    """Help with a drawing word that is misspelt or used without the import."""
+    try:
+        parts = _statements(_lex(code))
+    except MalpyError:
+        return []
+    word = next((t.text for part in parts for t in part
+                 if t.line == line and not _blank(t)), "")
+    if not _draws(parts):
+        return ["Varaykkaan aadyam ezhuthuka: chithram konduvaa"] if word in DRAW else []
+    close = [] if word in DRAW else difflib.get_close_matches(word, DRAW, 1, 0.75)
+    return [f"'{close[0]}' ennaano uddheshichathu?"] if close else []
+
+
 def explain_error(error, code, filename="<malpy>"):
     """A short Manglish explanation with the .mal line that failed."""
     if isinstance(error, SyntaxError):
@@ -697,15 +813,19 @@ def explain_error(error, code, filename="<malpy>"):
         return "\n".join(out + [f"Pizhavu: {error.msg}"])
 
     kind = type(error).__name__
+    hint = _drawing_hint(code, line) if isinstance(error, (NameError, SyntaxError)) else []
     if isinstance(error, NameError) and error.name:
         out.append(f"Pizhavu: '{error.name}' enthaanennu ariyilla")
         known = _MAL_WORDS | set(dir(builtins)) | {
             t.text for t in _lex(code) if t.kind == "name"}
         close = difflib.get_close_matches(error.name, known - {error.name}, 1, 0.75)
-        if close:
+        if hint:
+            out += hint
+        elif close:
             out.append(f"'{close[0]}' ennaano uddheshichathu?")
     else:
         out.append(f"Pizhavu: {_EXPLAIN.get(kind, 'Entho pizhachu')}")
+        out += hint
     detail = error.msg if isinstance(error, SyntaxError) else error
     return "\n".join(out + [f"({kind}: {detail})"])
 
@@ -726,6 +846,9 @@ def main(args):
     try:
         if mode == "run":
             run_code(code, path)
+            turtle = sys.modules.get("turtle")
+            if turtle and turtle.TurtleScreen._RUNNING:
+                turtle.done()  # keep the drawing open until its window is closed
         else:
             print((translate_mallang if mode == "to_py" else translate_python)(code))
     except Exception as error:

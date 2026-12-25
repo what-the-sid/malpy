@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** The Python worker: translation, running and stopping. */
-export function useMalpy({ onTranslated, onOutput, onDone }) {
+export function useMalpy({ onTranslated, onOutput, onDraw, onDone }) {
   const [status, setStatus] = useState("loading"); // loading | ready | running | failed
   const worker = useRef(null);
   const latest = useRef(0);
   const handlers = useRef({});
 
   useEffect(() => {
-    handlers.current = { onTranslated, onOutput, onDone };
+    handlers.current = { onTranslated, onOutput, onDraw, onDone };
   });
 
   const start = useCallback(() => {
@@ -21,6 +21,7 @@ export function useMalpy({ onTranslated, onOutput, onDone }) {
       if (data.type === "failed") setStatus("failed");
       if (data.type === "translated" && data.id === latest.current) handlers.current.onTranslated(data);
       if (data.type === "output") handlers.current.onOutput(data.text);
+      if (data.type === "draw") handlers.current.onDraw(data);
       if (data.type === "done") {
         setStatus("ready");
         handlers.current.onDone(data);
