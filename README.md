@@ -151,7 +151,7 @@ colours are only special in programs that have `chithram konduvaa`.
 | --- | --- |
 | `ith add(a, b):` | `def add(a, b):` |
 | `a + b vitto` | `return a + b` |
-| `vargam Aana:` | `class Aana:` |
+| `tharam Aana:` | `class Aana:` |
 | `math konduvaa` | `import math` |
 | `math il ninnu sqrt konduvaa` | `from math import sqrt` |
 | `sramikku:`, `pizhachaal ValueError:`, `avasaanam:` | `try:`, `except ValueError:`, `finally:` |
@@ -162,17 +162,51 @@ colours are only special in programs that have `chithram konduvaa`.
 | --- | --- |
 | `koode open("a.txt") aayi f:` | `with open("a.txt") as f:` |
 | `pizhachaal KeyError aayi e:` | `except KeyError as e:` |
-| `pizhavu ValueError("thettu")` | `raise ValueError("thettu")` |
-| `samaantharam ith f():` | `async def f():` |
+| `eriyu ValueError("thettu")` | `raise ValueError("thettu")` |
+| `orumichu ith f():` | `async def f():` |
 | `x kaathirikku f() aanu` | `x = await f()` |
-| `nalkuka x` | `yield x` |
+| `tharu x` | `yield x` |
 | `numpy aayi np konduvaa` | `import numpy as np` |
 | `.vila il ninnu vila konduvaa` | `from .vila import vila` |
 | `urappu x > 0`, `kalayuka x[0]` | `assert x > 0`, `del x[0]` |
-| `pothu x`, `purathe x` | `global x`, `nonlocal x` |
+| `ellaayidathum x`, `purathe x` | `global x`, `nonlocal x` |
+
+### Web APIs with FastAPI
+
+In a program that imports `fastapi`, `pydantic` or `starlette`, FastAPI's own names have Malayalam
+words too:
+
+```
+fastapi il ninnu FastAPI, HTTPKuzhappam konduvaa
+
+app FastAPI() aanu
+pookkal {"chethi": 20} aanu
+
+@app.edukku("/vila/{poovu}")
+orumichu ith vila(poovu: vaakku):
+    pookkal il poovu illengil:
+        eriyu HTTPKuzhappam(avastha_code=404, vivaram="Aa poovu ivide illa")
+    pookkal[poovu] vitto
+```
+
+| Malpy | FastAPI |
+| --- | --- |
+| `edukku`, `kodukku`, `maattu`, `thiruthu`, `kalayu` | `get`, `post`, `put`, `patch`, `delete` |
+| `Chodyam`, `Utharam`, `JSONUtharam` | `Request`, `Response`, `JSONResponse` |
+| `HTTPKuzhappam`, `avastha_code`, `vivaram` | `HTTPException`, `status_code`, `detail` |
+| `Vilaasam`, `Thirachil`, `Kaaryam`, `Thalakkettu` | `Path`, `Query`, `Body`, `Header` |
+| `Venam`, `aavashyangal` | `Depends`, `dependencies` |
+| `Maathruka`, `Kolam` | `BaseModel`, `Field` |
+| `PinnilePanikal`, `cherkku_pani` | `BackgroundTasks`, `add_task` |
+| `APIVazhikaatti`, `koottu_vazhikaatti` | `APIRouter`, `include_router` |
+| `vaakku`, `akkam`, `dasamsham` | `str`, `int`, `float` |
+
+The full list is the `FASTAPI` table in [`runner/malpy.py`](runner/malpy.py). In these programs the
+words always mean FastAPI's names, so don't use them for your own data: a field called `vivaram`
+would reach your users as `detail`.
 
 Every word also has a Malayalam-script form, and many accept other common spellings, such as
-`aanenkil`. The full list is in the `VOCABULARY` and `DRAWING` tables in [`runner/malpy.py`](runner/malpy.py).
+`aanenkil`. The full list is in the `VOCABULARY`, `DRAWING` and `FASTAPI` tables in [`runner/malpy.py`](runner/malpy.py).
 
 ### Good to know
 
@@ -219,6 +253,10 @@ A whole package can be written in Malpy. Name its files `.mal`, put the start of
 import malpy
 malpy.load_package(__name__)
 ```
+
+To use Malayalam names inside the package as well, add a `malpy_words.txt` with one English and one
+Malayalam word on each line, such as `status avastha`. Longer names are built from those words, so
+`status_code` becomes `avastha_code`, and other programs still see the English names.
 
 Python caches the translated files, so only the first import is slow, and errors show your Malayalam
 line. [FastAPI in Malpy](https://github.com/what-the-sid/fastapi) is a full library written this way.

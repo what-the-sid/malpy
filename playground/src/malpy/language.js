@@ -19,6 +19,7 @@ const VOCABULARY = readTable("VOCABULARY");
 const FUNCTIONS = readTable("FUNCTIONS");
 const DRAWING = readTable("DRAWING");
 const COLOURS = readTable("COLOURS");
+const FASTAPI = readTable("FASTAPI");
 const VALUES = ["True", "False", "None"];
 
 const kinds = new Map();
@@ -29,6 +30,8 @@ for (const words of Object.values({ ...FUNCTIONS, ...DRAWING })) {
   for (const word of words) kinds.set(word, "builtin");
 }
 for (const word of Object.values(COLOURS).flat()) kinds.set(word, "atom");
+
+for (const word of Object.values(FASTAPI).flat()) if (!kinds.has(word)) kinds.set(word, "builtin");
 
 const drawingImport = new RegExp(`^\\s*(${VOCABULARY.turtle.join("|")}|turtle|from turtle|import turtle)\\s`, "m");
 export const isDrawing = (code) => drawingImport.test(`${code}\n`);
@@ -152,13 +155,13 @@ export const GUIDE = [
   ["Errors", [
     ["sramikku:  pizhachaal:", "try:  except:", "sramikku:\n    ${1:vittekku}\npizhachaal:\n    ${2:vittekku}"],
     ["pizhachaal KeyError aayi e:", "except KeyError as e:", "pizhachaal ${1:KeyError} aayi ${2:e}:\n    ${3:vittekku}"],
-    ["pizhavu ValueError(\"thettu\")", "raise ValueError(\"thettu\")", "pizhavu ${1:ValueError}(\"${2:thettu}\")"],
+    ["eriyu ValueError(\"thettu\")", "raise ValueError(\"thettu\")", "eriyu ${1:ValueError}(\"${2:thettu}\")"],
   ]],
   ["Bigger programs", [
     ["koode open(\"a.txt\") aayi f:", "with open(\"a.txt\") as f:", "koode ${1:open(\"a.txt\")} aayi ${2:f}:\n    ${3:vittekku}"],
-    ["samaantharam ith f():", "async def f():", "samaantharam ith ${1:f}():\n    ${2:vittekku}"],
+    ["orumichu ith f():", "async def f():", "orumichu ith ${1:f}():\n    ${2:vittekku}"],
     ["x kaathirikku f() aanu", "x = await f()", "${1:x} kaathirikku ${2:f}() aanu"],
-    ["nalkuka x", "yield x", "nalkuka ${1:x}"],
+    ["tharu x", "yield x", "tharu ${1:x}"],
   ]],
 ];
 
@@ -169,16 +172,19 @@ const PLAIN_NAMES = {
   turtle: "drawing words", to: "to (range)", out_of: "from … import",
 };
 
+// the first Manglish spelling and the Malayalam ones; not every variant
+const shown = (spellings) => spellings.filter((word, i) => i === 0 || /[\u0d00-\u0d7f]/.test(word));
 const words = Object.entries({ ...VOCABULARY, ...FUNCTIONS, ...DRAWING, ...COLOURS }).flatMap(([meaning, spellings]) =>
-  spellings
-    // the first Manglish spelling and the Malayalam ones; not every variant
-    .filter((word, i) => i === 0 || /[\u0d00-\u0d7f]/.test(word))
-    .map((word) => ({
-      label: word,
-      detail: PLAIN_NAMES[meaning] ?? (DRAWING[meaning] ? `${meaning}()` : meaning),
-      type: FUNCTIONS[meaning] || DRAWING[meaning] ? "function" : "keyword",
-      boost: 1,
-    })),
+  shown(spellings).map((word) => ({
+    label: word,
+    detail: PLAIN_NAMES[meaning] ?? (DRAWING[meaning] ? `${meaning}()` : meaning),
+    type: FUNCTIONS[meaning] || DRAWING[meaning] ? "function" : "keyword",
+    boost: 1,
+  })),
+);
+// offered only in programs that import FastAPI, where Malpy translates them
+const webWords = Object.entries(FASTAPI).flatMap(([name, spellings]) =>
+  shown(spellings).map((label) => ({ label, detail: name, type: "function", boost: 1 })),
 );
 const snippets = GUIDE.flatMap(([, rows]) =>
   rows.map(([mal, py, template]) =>
@@ -193,7 +199,11 @@ export function completeMalpy(context) {
   if (/^\s*#/.test(inside) || (inside.match(/["']/g) ?? []).length % 2) return null;
   return {
     from: word ? word.from : context.pos,
-    options: /^\s*\S*$/.test(inside) ? [...words, ...snippets] : words,
+    options: [
+      ...words,
+      ...(/\b(fastapi|pydantic|starlette)\b/.test(context.state.doc.toString()) ? webWords : []),
+      ...(/^\s*\S*$/.test(inside) ? snippets : []),
+    ],
     validFor: /^[\p{L}\p{M}\p{N}_]*$/u,
   };
 }

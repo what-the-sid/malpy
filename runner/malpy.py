@@ -44,22 +44,22 @@ VOCABULARY = {
     "out_of": ["ninnu", "നിന്ന്"],
     # one word = one Python word
     "def": ["ith", "ഇത്"],
-    "class": ["vargam", "വർഗ്ഗം", "വർഗം"],
+    "class": ["tharam", "തരം", "vargam", "വർഗ്ഗം", "വർഗം"],
     "break": ["nirthu", "nirthuka", "നിർത്തുക", "നിർത്തൂ"],
     "continue": ["thudaruka", "thudaru", "തുടരുക"],
     "pass": ["vittekku", "വിട്ടേക്ക്"],
     "try": ["sramikku", "sramikkuka", "ശ്രമിക്കുക", "ശ്രമിക്കൂ"],
     "except": ["pizhachaal", "pizhachal", "പിഴച്ചാൽ"],
     "finally": ["avasaanam", "avasanam", "അവസാനം"],
-    "raise": ["pizhavu", "പിഴവ്"],
+    "raise": ["eriyu", "eriyuka", "എറിയുക", "pizhavu", "പിഴവ്"],
     "with": ["koode", "കൂടെ"],
     "as": ["aayi", "ആയി"],
-    "async": ["samaantharam", "samantharam", "സമാന്തരം"],
+    "async": ["orumichu", "orumich", "ഒരുമിച്ച്", "samaantharam", "samantharam", "സമാന്തരം"],
     "await": ["kaathirikku", "kathirikku", "കാത്തിരിക്കുക"],
-    "yield": ["nalkuka", "നൽകുക"],
+    "yield": ["tharu", "tharuka", "തരുക", "nalkuka", "നൽകുക"],
     "assert": ["urappu", "ഉറപ്പ്"],
     "del": ["kalayuka", "കളയുക"],
-    "global": ["pothu", "പൊതു"],
+    "global": ["ellaayidathum", "ellayidathum", "എല്ലായിടത്തും", "pothu", "പൊതു"],
     "nonlocal": ["purathe", "പുറത്തെ"],
     "and": ["um", "ഉം"],
     "not": ["alla", "അല്ല"],
@@ -109,6 +109,48 @@ COLOURS = {
     "violet": ["violet", "വയലറ്റ്"],
     "brown": ["thavittu", "തവിട്ട്"],
 }
+# FastAPI's own names. They only count in programs that import one of WEB.
+FASTAPI = {
+    "get": ["edukku", "എടുക്കുക"],
+    "post": ["kodukku", "കൊടുക്കുക"],
+    "put": ["maattu", "മാറ്റുക"],
+    "patch": ["thiruthu", "തിരുത്തുക"],
+    "delete": ["kalayu", "കളയൂ"],
+    "APIRouter": ["APIVazhikaatti", "APIവഴികാട്ടി"],
+    "include_router": ["koottu_vazhikaatti", "കൂട്ടുക_വഴികാട്ടി"],
+    "Request": ["Chodyam", "ചോദ്യം"],
+    "Response": ["Utharam", "ഉത്തരം"],
+    "JSONResponse": ["JSONUtharam", "JSONഉത്തരം"],
+    "HTMLResponse": ["HTMLUtharam", "HTMLഉത്തരം"],
+    "FileResponse": ["FileUtharam", "ഫയൽഉത്തരം"],
+    "HTTPException": ["HTTPKuzhappam", "HTTPകുഴപ്പം"],
+    "Depends": ["Venam", "വേണം"],
+    "Path": ["Vilaasam", "വിലാസം"],
+    "Query": ["Thirachil", "തിരച്ചിൽ"],
+    "Body": ["Kaaryam", "കാര്യം"],
+    "Header": ["Thalakkettu", "തലക്കെട്ട്"],
+    "UploadFile": ["KayattuFile", "കയറ്റുകഫയൽ"],
+    "BackgroundTasks": ["PinnilePanikal", "പിന്നിലെപണികൾ"],
+    "add_task": ["cherkku_pani", "ചേർക്കുക_പണി"],
+    "BaseModel": ["Maathruka", "മാതൃക"],
+    "Field": ["Kolam", "കോളം"],
+    "status_code": ["avastha_code", "അവസ്ഥ_കോഡ്"],
+    "detail": ["vivaram", "വിവരം"],
+    "headers": ["thalakkettukal", "തലക്കെട്ടുകൾ"],
+    "response_model": ["utharam_maathruka", "ഉത്തരം_മാതൃക"],
+    "response_class": ["utharam_tharam", "ഉത്തരം_തരം"],
+    "dependencies": ["aavashyangal", "ആവശ്യങ്ങൾ"],
+    "tags": ["koottangal", "കൂട്ടങ്ങൾ"],
+    "title": ["thalakkuri", "തലക്കുറി"],
+    "summary": ["churukkam", "ചുരുക്കം"],
+    "description": ["vivaranam", "വിവരണം"],
+    "min_length": ["kuranja_neelam", "കുറഞ്ഞ_നീളം"],
+    "max_length": ["koodiya_neelam", "കൂടിയ_നീളം"],
+    "str": ["vaakku", "vakku", "വാക്ക്"],
+    "int": ["akkam", "അക്കം"],
+    "float": ["dasamsham", "ദശാംശം"],
+}
+WEB = {"fastapi", "pydantic", "starlette"}
 
 MEANING = {w: m for m, words in VOCABULARY.items() for w in words}
 FUNCTION = {w: f for f, words in FUNCTIONS.items() for w in words}
@@ -772,28 +814,145 @@ def _to_mal(s, convert, defined):
     return convert(s)
 
 
+# ------------------------------------------------- names such as FastAPI's
+_PART = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
+
+
+class Names:
+    """Two-way names: {"get": ["edukku", ...]}. The first spelling is the one written.
+
+    With by_part, `status_code` is translated from the words `status` and `code`,
+    and capitals are kept.
+    """
+
+    def __init__(self, table, by_part=False):
+        self.by_part = by_part
+        self.mal = {name: words[0] for name, words in table.items()}
+        self.py = {w: name for name, words in table.items() for w in words}
+        if len(self.py) != sum(map(len, table.values())):
+            raise ValueError("Two names have the same Malayalam word")
+
+    def _swap(self, name, words):
+        if name in words or not self.by_part or name.startswith("__"):
+            return words.get(name, name)
+
+        def swap(match):
+            part = match[0]
+            new = words.get(part.lower(), part)
+            if new == part or part.islower():
+                return new
+            return new.upper() if part.isupper() and len(part) > 1 else new.capitalize()
+
+        return _PART.sub(swap, name)
+
+    def to_py(self, name):
+        new = self._swap(name, self.py)
+        own = name in MEANING or FUNCTION.get(name, new) != new
+        return name if own else new  # Malpy's own words come first
+
+    def to_mal(self, name):
+        if name in MEANING or name in FUNCTION:
+            return name
+        if self.to_py(name) != name:  # a Python name that is one of the Malayalam words
+            name += "_"
+            if self.to_py(name) != name:
+                raise MalpyError(f"'{name[:-1]}' enna peru word list-il undu", None)
+        new = self._swap(name, self.mal)
+        return new if self.to_py(new) == name else name
+
+
+def _module_end(body):
+    """How many tokens of an import name files. Those stay as they are."""
+    top = _top_level(body)
+    if body[0].text == "from":
+        return next((i for i, t in top if t.text == "import"), 0)
+    if "import" not in (_meaning(body[0]), _meaning(body[-1]), body[0].text):
+        return 0
+    return next((i for (i, a), (_, b) in zip(top, top[1:])
+                 if (_meaning(a), _meaning(b)) == ("in", "out_of")), len(body))
+
+
+_FASTAPI = Names(FASTAPI)
+
+
+def _rename(code, names, direction):
+    """Swap the names in a program. Without a word list, FastAPI's are used if imported."""
+    parts = _statements(_lex(code))
+    files = {}
+    for part in parts:
+        body = _trim(part)
+        if body and body[0].kind != "newline":
+            files.update((id(t), t.text) for t in body[: _module_end(body)])
+    if names is None:
+        if WEB.isdisjoint(files.values()):
+            return code
+        names = _FASTAPI
+    swap = getattr(names, direction)
+
+    def convert(tokens):
+        return "".join(
+            swap(t.text) if t.kind == "name" and id(t) not in files
+            else _f_string(t.text, convert) if t.kind == "string" else t.text
+            for t in tokens)
+
+    return "".join(convert(part) for part in parts)
+
+
+WORD_LIST = "malpy_words.txt"
+
+
+def _word_file(path):
+    """The malpy_words.txt of the package that a file belongs to, if any."""
+    folder = os.path.dirname(os.path.abspath(path))
+    while True:
+        file = os.path.join(folder, WORD_LIST)
+        if os.path.isfile(file):
+            return file
+        if not any(os.path.isfile(os.path.join(folder, f"__init__.{kind}"))
+                   for kind in ("mal", "py")):
+            return None
+        folder = os.path.dirname(folder)
+
+
+def word_list(path):
+    """The names that the package of this file translates, or None."""
+    file = _word_file(path)
+    if not file:
+        return None
+    with open(file, encoding="utf-8") as lines:
+        rows = [line.split() for line in lines if line.strip() and line[0] != "#"]
+    return Names({name: words for name, *words in rows}, by_part=True)
+
+
 # ---------------------------------------------------------------- public API
-def translate_mallang(code):
+def translate_mallang(code, names=None):
     """Malayalam (.mal) -> Python (.py)"""
-    return _translate(code, _to_py, _words_to_py)
+    return _translate(_rename(code, names, "to_py"), _to_py, _words_to_py)
 
 
-def translate_python(code):
+def translate_python(code, names=None):
     """Python (.py) -> Malayalam (.mal)"""
-    return _translate(code, _to_mal, _words_to_mal)
+    return _rename(_translate(code, _to_mal, _words_to_mal), names, "to_mal")
 
 
 def run_code(code, filename="<malpy>"):
     """Translate and run Malayalam source."""
-    program = compile(translate_mallang(code), filename, "exec")
+    program = compile(translate_mallang(code, word_list(filename)), filename, "exec")
     exec(program, {"__name__": "__main__", "__file__": filename})
 
 
 class _Loader(importlib.machinery.SourceFileLoader):
     """Loads a .mal file as a module. Python caches the result, as for a .py file."""
 
+    def path_stats(self, path):
+        """Translate again when the file, its word list or this translator changes."""
+        stats = dict(super().path_stats(path))
+        for file in (__file__, _word_file(path)):
+            stats["mtime"] += os.stat(file).st_mtime if file else 0
+        return stats
+
     def source_to_code(self, data, path, *, _optimize=-1):
-        code = translate_mallang(importlib.util.decode_source(data))
+        code = translate_mallang(importlib.util.decode_source(data), word_list(path))
         return compile(code, path, "exec", dont_inherit=True, optimize=_optimize)
 
 
@@ -805,6 +964,8 @@ class _Finder:
         last = name.rpartition(".")[2]
         for folder in sys.path if path is None else path:
             base = os.path.join(folder or os.getcwd(), last)
+            if os.path.isfile(os.path.join(base, "__init__.py")):
+                return None  # Python starts it, and it calls load_package
             for file, inside in ((os.path.join(base, "__init__.mal"), [base]),
                                  (base + ".mal", None)):
                 if os.path.isfile(file):
@@ -917,7 +1078,8 @@ def main(args):
             if turtle and turtle.TurtleScreen._RUNNING:
                 turtle.done()  # keep the drawing open until its window is closed
         else:
-            print((translate_mallang if mode == "to_py" else translate_python)(code))
+            translate = translate_mallang if mode == "to_py" else translate_python
+            print(translate(code, word_list(path)))
     except Exception as error:
         print(explain_error(error, code, path), file=sys.stderr)
         return 1

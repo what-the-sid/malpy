@@ -13,6 +13,7 @@ import types
 import unittest
 from unittest import mock
 
+import malpy
 from malpy import explain_error, run_code, translate_mallang, translate_python
 
 TO_PYTHON = {
@@ -156,16 +157,68 @@ class MalpyTest(unittest.TestCase):
                 else:
                     self.assertEqual(run(code), expected.read_text(encoding="utf-8"))
 
+    def test_simpler_words(self):
+        for old, new in {"samaantharam ith f():": "orumichu ith f():", "vargam A:": "tharam A:",
+                         "pizhavu E()": "eriyu E()", "nalkuka x": "tharu x",
+                         "pothu x": "ellaayidathum x"}.items():
+            self.assertEqual(malpy.translate_mallang(old), malpy.translate_mallang(new))
+
+    def test_fastapi_words(self):
+        py = """from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+
+app = FastAPI()
+
+@app.get("/a", response_class=HTMLResponse)
+async def a(q: str = Depends(f), n: int = 0):
+    raise HTTPException(status_code=404, detail=f"{q.get(n)} detail")
+"""
+        mal = """fastapi il ninnu Venam, FastAPI, HTTPKuzhappam konduvaa
+fastapi.responses il ninnu HTMLUtharam konduvaa
+
+app FastAPI() aanu
+
+@app.edukku("/a", utharam_tharam=HTMLUtharam)
+orumichu ith a(q: vaakku = Venam(f), n: akkam = 0):
+    eriyu HTTPKuzhappam(avastha_code=404, vivaram=f"{q.edukku(n)} detail")
+"""
+        self.assertEqual(malpy.translate_python(py), mal)
+        self.assertEqual(malpy.translate_mallang(mal), py)
+        # only in programs that import it
+        self.assertEqual(malpy.translate_mallang("vivaram 5 aanu"), "vivaram = 5")
+        self.assertEqual(malpy.translate_python("a.get(5)"), "a.get(5)")
+        # a Python name that is one of the words
+        taken = "import fastapi\nVenam = 5"
+        self.assertEqual(malpy.translate_mallang(malpy.translate_python(taken)),
+                         "import fastapi\nVenam_ = 5")
+
+    def test_package_word_list(self):
+        names = malpy.Names({"code": ["kodu"], "status": ["avastha"], "length": ["neelam"]}, True)
+        for py, mal in {"status_code": "avastha_kodu", "StatusCode": "AvasthaKodu",
+                        "STATUS_CODE": "AVASTHA_KODU", "__code__": "__code__",
+                        "max_length": "max_neelam", "length": "length"}.items():
+            self.assertEqual((names.to_mal(py), names.to_py(mal)), (mal, py))
+        with tempfile.TemporaryDirectory() as folder:
+            package = pathlib.Path(folder) / "kada"
+            package.mkdir()
+            (package / "__init__.py").write_text("import malpy\nmalpy.load_package(__name__)")
+            (package / "malpy_words.txt").write_text("# words\nprice vila\n")
+            (package / "__init__.mal").write_text("ith vila_x():\n    neelam('abc') vitto")
+            with mock.patch.object(sys, "path", [folder, *sys.path]):
+                self.assertEqual(importlib.import_module("kada").price_x(), 3)
+
     def test_import_mal_files(self):
         with tempfile.TemporaryDirectory() as folder:
             package = pathlib.Path(folder) / "pookkada"
             package.mkdir()
-            (package / "__init__.py").write_text("import malpy\nmalpy.load_package(__name__)")
+            (package / "__init__.py").write_text(
+                "import malpy\n__version__ = '1'\nmalpy.load_package(__name__)")
             (package / "__init__.mal").write_text(".vila il ninnu vila konduvaa")
             (package / "vila.mal").write_text("ith vila(n):\n    n * 5 vitto\n\nith pizha():\n    1 / 0 vitto")
+            malpy.install()  # as `malpy run` does, before the package is imported
             with mock.patch.object(sys, "path", [folder, *sys.path]):
                 pookkada = importlib.import_module("pookkada")
-            self.assertEqual(pookkada.vila(3), 15)
+            self.assertEqual((pookkada.vila(3), pookkada.__version__), (15, "1"))
             try:
                 sys.modules["pookkada.vila"].pizha()
             except ZeroDivisionError as error:
