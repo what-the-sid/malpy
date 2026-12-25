@@ -37,6 +37,7 @@ jobs:
         working-directory: playground
         run: |
           npm ci
+          npm test
           npx vite build --base=/${{ github.event.repository.name }}/
           # Pages has no rewrites: serve the app for /ezhuth too
           mkdir dist/ezhuth && cp dist/index.html dist/ezhuth/index.html

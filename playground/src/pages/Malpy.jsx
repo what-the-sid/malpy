@@ -3,6 +3,8 @@ import Drawing from "../malpy/Drawing";
 import Editor from "../malpy/Editor";
 import { EXAMPLES, loadFiles, saveFiles } from "../malpy/files";
 import { GUIDE, isDrawing } from "../malpy/language";
+import { LESSONS, loadFinished, saveFinished } from "../malpy/lessons";
+import LessonPanel from "../malpy/LessonPanel";
 import { useMalpy } from "../malpy/useMalpy";
 
 const STATUS = {
@@ -55,11 +57,13 @@ function Splitter({ vertical, value, onChange, label }) {
 export default function Malpy() {
   const [files, setFiles] = useState(loadFiles);
   const [open, setOpen] = useState("pookalam.mal");
-  const [side, setSide] = useState(() => (smallScreen() ? null : "files")); // files | guide | null
+  const [side, setSide] = useState(() => (smallScreen() ? null : "lessons")); // lessons | files | guide | null
   const [pane, setPane] = useState("mal"); // what small screens show: mal | py | drawing
   const [problem, setProblem] = useState("");
   const [cursor, setCursor] = useState([1, 1]);
   const [output, setOutput] = useState([]);
+  const [finished, setFinished] = useState(loadFinished);
+  const [result, setResult] = useState(null); // of the last run of a lesson: { hint }
   const [input, setInput] = useState("");
   const [across, setAcross] = useState(56);
   const [down, setDown] = useState(68);
@@ -67,6 +71,7 @@ export default function Malpy() {
   const mal = useRef(null);
   const py = useRef(null);
   const drawing = useRef(null);
+  const drawn = useRef([]); // the steps of this run, for checking a lesson
   const outputBox = useRef(null);
   // The pane edited last is the source; the other one follows it.
   const source = useRef({ side: "mal", code: files["pookalam.mal"] });
@@ -108,6 +113,7 @@ export default function Malpy() {
     onOutput: (text) => print("text", text),
     onDraw({ steps, full }) {
       setPane("drawing");
+      drawn.current.push(...steps);
       drawing.current?.add(steps);
       if (full) print("note", "The drawing is too long, so the rest is hidden.");
     },
@@ -120,9 +126,22 @@ export default function Malpy() {
         setProblem(error);
       } else {
         print("note", `Finished in ${seconds.toFixed(2)} s`);
+        checkLesson();
       }
     },
   });
+
+  const checkLesson = () => {
+    const lesson = LESSONS.find(({ file }) => file === open);
+    if (!lesson) return;
+    const hint = lesson.check(drawn.current, files[open]);
+    setResult({ hint });
+    print(hint ? "hint-text" : "good", hint ? hint.replaceAll("`", "") : "Sheriyaayi! Ee paadam kazhinju.");
+    if (!hint && !finished.includes(open)) {
+      setFinished([...finished, open]);
+      saveFinished([...finished, open]);
+    }
+  };
 
   // Show the opened file, and translate it once the worker is there.
   useEffect(() => {
@@ -149,11 +168,12 @@ export default function Malpy() {
     setOpen(name);
     setPane("mal");
     setOutput([]);
+    setResult(null);
     mal.current.setText(code);
     mal.current.link(null);
     py.current.link(null);
     translate("mal", code);
-    if (smallScreen()) setSide(null);
+    if (smallScreen() && side !== "lessons") setSide(null); // a lesson is read first
   };
 
   const insert = (template) => {
@@ -187,6 +207,8 @@ export default function Malpy() {
   const start = () => {
     if (status !== "ready") return;
     setOutput([]);
+    setResult(null);
+    drawn.current = [];
     drawing.current?.clear();
     clearTimeout(timer.current);
     translate(source.current.side, source.current.code); // in case an edit is pending
@@ -215,7 +237,7 @@ export default function Malpy() {
   return (
     <div className="ide">
       <nav className="rail" aria-label="Side panel">
-        {[["files", "Files"], ["guide", "Guide"]].map(([key, name]) => (
+        {[["lessons", "Lessons"], ["files", "Files"], ["guide", "Guide"]].map(([key, name]) => (
           <button
             key={key}
             aria-pressed={side === key}
@@ -227,8 +249,16 @@ export default function Malpy() {
       </nav>
 
       {side && (
-        <aside className="side" aria-label={side === "files" ? "Files" : "Guide"}>
-          {side === "files" ? (
+        <aside className="side" aria-label={{ lessons: "Lessons", files: "Files", guide: "Guide" }[side]}>
+          {side === "lessons" ? (
+            <LessonPanel
+              open={open}
+              finished={finished}
+              result={result}
+              onOpen={(name) => openFile(name)}
+              onStart={() => setSide(null)}
+            />
+          ) : side === "files" ? (
             <>
               <header>
                 <h2>Files</h2>

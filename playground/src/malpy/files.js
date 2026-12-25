@@ -4,6 +4,7 @@ import malayalam from "../../../examples/03_malayalam.mal?raw";
 import errors from "../../../examples/04_errors.mal?raw";
 import square from "../../../examples/05_square.mal?raw";
 import pookalam from "../../../examples/06_pookalam.mal?raw";
+import { LESSONS } from "./lessons";
 
 const HELLO = `# Malayalam-il code ezhuthaam!
 ith namaskaram(peru):
@@ -26,6 +27,7 @@ export const EXAMPLES = {
   "marks.mal": marks,
   "malayalam.mal": malayalam,
   "errors.mal": errors,
+  ...Object.fromEntries(LESSONS.map(({ file, start }) => [file, start])),
 };
 
 const KEY = "malpy-files";

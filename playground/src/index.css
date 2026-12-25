@@ -86,6 +86,25 @@
   .phrase code { display: block; font-variant-ligatures: none; font-family: var(--mono); font-size: 0.78125rem; line-height: 1.5; }
   .phrase code + code { color: var(--muted); }
 
+  .good { color: var(--leaf); }
+  .again { color: var(--hibiscus); }
+  .file > .good { font-size: 0.8125rem; }
+  .lesson { padding: 0.75rem 1rem; font-size: 0.9375rem; line-height: 1.5; border-top: 1px solid var(--line); margin-top: 0.5rem; }
+  .lesson p { margin-bottom: 0.625rem; }
+  .lesson h3 { padding: 0.75rem 0 0.375rem; }
+  .lesson code, .lesson pre { font-family: var(--mono); font-size: 0.8125rem; font-variant-ligatures: none; }
+  .lesson code { color: var(--gold); }
+  .lesson .again code { color: inherit; font-weight: 600; }
+  .lesson pre { background: var(--ground); padding: 0.5rem 0.75rem; margin-bottom: 0.625rem; border-radius: 4px; }
+  .options { display: grid; gap: 0.375rem; margin-bottom: 0.625rem; }
+  .options button { display: flex; align-items: center; gap: 0.75rem; text-align: left; padding: 0.375rem 0.75rem; border: 1px solid var(--line); border-radius: 4px; }
+  .options button:hover { background: var(--raised); }
+  .options .right { border-color: var(--leaf); }
+  .options .wrong { border-color: var(--hibiscus); }
+  .options svg { width: 3rem; height: 2.25rem; flex: none; }
+  .options polyline { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .run.start { display: none; }
+
   .work { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, var(--down)) auto minmax(0, 1fr); }
   .stage { min-height: 0; display: flex; }
   .drawing { width: 36%; flex: none; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
@@ -126,7 +145,8 @@
   .output { flex: 1; overflow: auto; padding: 0.75rem 1rem; font-family: var(--mono); font-size: 0.8125rem; line-height: 1.6; }
   .output pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
   .output .note { color: var(--muted); font-family: var(--ui); }
-  .output .error { color: var(--hibiscus); }
+  .output .error, .output .hint-text { color: var(--hibiscus); }
+  .output .good { font-weight: 600; }
 
   .status {
     grid-column: 1 / -1; display: flex; align-items: center; gap: 0.625rem; height: 1.75rem; padding: 0 0.75rem;
@@ -144,6 +164,7 @@
     .rail button { writing-mode: horizontal-tb; padding: 0.5rem 1rem; border-left: 0; border-bottom: 2px solid transparent; }
     .rail button[aria-pressed="true"] { border-bottom-color: var(--gold); }
     .side { grid-area: 2 / 1; width: auto; }
+    .run.start { display: flex; margin-bottom: 0.625rem; }
     .side + .work { visibility: hidden; }
     .work { grid-area: 2 / 1; }
     .stage { flex-direction: column; }

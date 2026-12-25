@@ -62,6 +62,7 @@ print(vaayikku(75))
 
 ## The editor
 
+- Short lessons teach by drawing, and check what your program really drew.
 - Type on either side. The Malayalam and the Python stay in step as you type.
 - Put the cursor on a line to see the matching line in the other language.
 - Programs can draw. Watch it happen, replay it, or save the picture.
@@ -188,7 +189,8 @@ There are more programs in [`examples`](examples).
 | `examples/` | Sample programs with their expected output |
 
 ```bash
-cd runner && python -m unittest                  # tests
+cd runner && python -m unittest                  # tests for the language
+cd playground && npm install && npm test         # tests for the lessons
 cd playground && npm install && npm run dev      # editor at localhost:5173
 ```
 
@@ -197,6 +199,9 @@ Every push to `main` runs the tests and publishes the editor to GitHub Pages.
 **Adding a word or a spelling:** add it to `VOCABULARY` in `runner/malpy.py`. The translator,
 highlighting and autocomplete all read that table. If a word sounds unnatural to you,
 please open an issue; suggestions from Malayalam speakers are the most useful contribution.
+
+**Adding a lesson:** add it to `playground/src/malpy/lessons.js`. Each one has a short
+explanation, a question, a task and a `check` that reads the lines the program drew.
 
 **How it works:** Malpy splits the source into tokens, so text inside quotes and comments is
 never changed, then rewrites one statement at a time. Line numbers stay the same, which is
