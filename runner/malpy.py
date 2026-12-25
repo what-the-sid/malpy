@@ -11,6 +11,9 @@ stays available. Line numbers are preserved, so errors point at the .mal line.
 
 import builtins
 import difflib
+import importlib.machinery
+import importlib.util
+import os
 import re
 import sys
 import traceback
@@ -48,6 +51,16 @@ VOCABULARY = {
     "try": ["sramikku", "sramikkuka", "ശ്രമിക്കുക", "ശ്രമിക്കൂ"],
     "except": ["pizhachaal", "pizhachal", "പിഴച്ചാൽ"],
     "finally": ["avasaanam", "avasanam", "അവസാനം"],
+    "raise": ["pizhavu", "പിഴവ്"],
+    "with": ["koode", "കൂടെ"],
+    "as": ["aayi", "ആയി"],
+    "async": ["samaantharam", "samantharam", "സമാന്തരം"],
+    "await": ["kaathirikku", "kathirikku", "കാത്തിരിക്കുക"],
+    "yield": ["nalkuka", "നൽകുക"],
+    "assert": ["urappu", "ഉറപ്പ്"],
+    "del": ["kalayuka", "കളയുക"],
+    "global": ["pothu", "പൊതു"],
+    "nonlocal": ["purathe", "പുറത്തെ"],
     "and": ["um", "ഉം"],
     "not": ["alla", "അല്ല"],
     "True": ["sheri", "seri", "ശരി"],
@@ -106,11 +119,13 @@ SAY = {m: words[0] for m, words in
 
 # Meanings that are a plain word-for-word swap wherever they appear.
 PLAIN = {"class", "break", "continue", "pass", "try", "except", "finally", "def",
-         "and", "not", "True", "False", "None"}
+         "and", "not", "True", "False", "None", "raise", "with", "as", "async", "await",
+         "yield", "assert", "del", "global", "nonlocal"}
 IF_YES, IF_NO = {"if", "if_has"}, {"else", "if_has_not"}
 # Python words that join or prefix values, so they are not values themselves.
 OPERATOR_WORDS = {"and", "or", "not", "in", "is", "if", "else", "lambda", "for",
-                  "await", "yield", "from", "async"}
+                  "await", "yield", "from", "async", "as", "raise", "assert", "del",
+                  "with", "global", "nonlocal"}
 BLOCK_WORDS = {"def", "class", "if", "elif", "else", "for", "while", "try", "except",
                "finally", "with", "async", "match", "case"}
 COMPARE = {"==", "!=", "<", ">", "<=", ">=", ":=", "is", "in", "if"}
@@ -427,7 +442,7 @@ def _words_to_py(tokens, defined):
 def _is_value_end(t):
     if t.kind == "name":
         return t.text not in OPERATOR_WORDS \
-            and _meaning(t) not in ("and", "not", "else", "in")
+            and _meaning(t) not in OPERATOR_WORDS
     return t.kind in ("number", "string") or t.text in (")", "]", "}", "...")
 
 
@@ -528,6 +543,14 @@ def _drawing_to_py(s, convert, defined):
     return DRAW[word] + (inner if _wrapped(body) else f"({inner})")
 
 
+def _imported(tokens, words):
+    """Names in an import stay as they are; only `as` / `aayi` is translated."""
+    return "".join(words.get(t.text, t.text) for t in tokens)
+
+
+_AS = dict.fromkeys(VOCABULARY["as"], "as")
+
+
 def _to_py(s, convert, defined):
     first, last, line = _meaning(s[0]), _meaning(s[-1]), s[0].line
     top = _top_level(s)
@@ -587,10 +610,10 @@ def _to_py(s, convert, defined):
         for (i, a), (j, b) in zip(words, words[1:]):
             if _meaning(a) == "in" and _meaning(b) == "out_of":
                 module, names = _drop_hyphen(body[:i]), _trim(body[j + 1 :])
-                return f"from {_text(module)} import {_text(names)}"
+                return f"from {_text(module)} import {_imported(names, _AS)}"
         if len(body) == 1 and _meaning(body[0]) == "turtle":
             return "from turtle import *"
-        return f"import {_text(body)}"
+        return f"import {_imported(body, _AS)}"
 
     if "print" in (first, last):
         body = _trim(s[1:] if first == "print" else s[:-1])
@@ -732,15 +755,14 @@ def _to_mal(s, convert, defined):
             return f"{SAY[first]} {convert(inner)}"
 
     if first == "import":
-        return f"{_text(_trim(s[1:]))} {SAY['import']}"
+        return f"{_imported(_trim(s[1:]), {'as': SAY['as']})} {SAY['import']}"
     if [t.text for _, t in top] == ["from", "turtle", "import", "*"]:
         return f"{SAY['turtle']} {SAY['import']}"
     if first == "from":
         at = next((i for i, t in top if t.text == "import"), None)
-        if at and s[2].kind == "name":  # relative imports stay as they are
+        if at:
             return (f"{_text(_trim(s[1:at]))} {SAY['in']} {SAY['out_of']} "
-                    f"{_text(_trim(s[at + 1 :]))} {SAY['import']}")
-        return _text(s)
+                    f"{_imported(_trim(s[at + 1 :]), {'as': SAY['as']})} {SAY['import']}")
 
     equals = [i for i, t in top if t.text == "="]
     if len(equals) == 1 and all(t.text != ":" for _, t in top):
@@ -765,6 +787,49 @@ def run_code(code, filename="<malpy>"):
     """Translate and run Malayalam source."""
     program = compile(translate_mallang(code), filename, "exec")
     exec(program, {"__name__": "__main__", "__file__": filename})
+
+
+class _Loader(importlib.machinery.SourceFileLoader):
+    """Loads a .mal file as a module. Python caches the result, as for a .py file."""
+
+    def source_to_code(self, data, path, *, _optimize=-1):
+        code = translate_mallang(importlib.util.decode_source(data))
+        return compile(code, path, "exec", dont_inherit=True, optimize=_optimize)
+
+
+class _Finder:
+    """Finds `name.mal` and `name/__init__.mal` wherever Python looks for modules."""
+
+    @staticmethod
+    def find_spec(name, path=None, target=None):
+        last = name.rpartition(".")[2]
+        for folder in sys.path if path is None else path:
+            base = os.path.join(folder or os.getcwd(), last)
+            for file, inside in ((os.path.join(base, "__init__.mal"), [base]),
+                                 (base + ".mal", None)):
+                if os.path.isfile(file):
+                    return importlib.util.spec_from_file_location(
+                        name, file, loader=_Loader(name, file),
+                        submodule_search_locations=inside)
+        return None
+
+
+def install():
+    """Let `import` load .mal files."""
+    if _Finder not in sys.meta_path:
+        sys.meta_path.insert(0, _Finder)
+
+
+def load_package(name):
+    """Run a package's __init__.mal. Call it from the package's __init__.py:
+
+        import malpy
+        malpy.load_package(__name__)
+    """
+    install()
+    module = sys.modules[name]
+    file = os.path.join(module.__path__[0], "__init__.mal")
+    exec(_Loader(name, file).get_code(name), vars(module))
 
 
 _EXPLAIN = {
@@ -845,6 +910,8 @@ def main(args):
         code = file.read()
     try:
         if mode == "run":
+            install()
+            sys.path.insert(0, os.path.dirname(os.path.abspath(path)))
             run_code(code, path)
             turtle = sys.modules.get("turtle")
             if turtle and turtle.TurtleScreen._RUNNING:
@@ -857,5 +924,9 @@ def main(args):
     return 0
 
 
-if __name__ == "__main__":
+def cli():
     sys.exit(main(sys.argv[1:]))
+
+
+if __name__ == "__main__":
+    cli()

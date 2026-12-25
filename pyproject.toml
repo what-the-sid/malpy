@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "malpy"
+version = "2.0.0"
+description = "Write Python in Malayalam (Manglish or Malayalam script)"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+malpy = "malpy:cli"
+
+[tool.setuptools]
+package-dir = {"" = "runner"}
+py-modules = ["malpy"]

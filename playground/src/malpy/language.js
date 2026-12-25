@@ -151,6 +151,14 @@ export const GUIDE = [
   ]],
   ["Errors", [
     ["sramikku:  pizhachaal:", "try:  except:", "sramikku:\n    ${1:vittekku}\npizhachaal:\n    ${2:vittekku}"],
+    ["pizhachaal KeyError aayi e:", "except KeyError as e:", "pizhachaal ${1:KeyError} aayi ${2:e}:\n    ${3:vittekku}"],
+    ["pizhavu ValueError(\"thettu\")", "raise ValueError(\"thettu\")", "pizhavu ${1:ValueError}(\"${2:thettu}\")"],
+  ]],
+  ["Bigger programs", [
+    ["koode open(\"a.txt\") aayi f:", "with open(\"a.txt\") as f:", "koode ${1:open(\"a.txt\")} aayi ${2:f}:\n    ${3:vittekku}"],
+    ["samaantharam ith f():", "async def f():", "samaantharam ith ${1:f}():\n    ${2:vittekku}"],
+    ["x kaathirikku f() aanu", "x = await f()", "${1:x} kaathirikku ${2:f}() aanu"],
+    ["nalkuka x", "yield x", "nalkuka ${1:x}"],
   ]],
 ];
 

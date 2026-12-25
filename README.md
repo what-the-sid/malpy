@@ -156,6 +156,21 @@ colours are only special in programs that have `chithram konduvaa`.
 | `math il ninnu sqrt konduvaa` | `from math import sqrt` |
 | `sramikku:`, `pizhachaal ValueError:`, `avasaanam:` | `try:`, `except ValueError:`, `finally:` |
 
+### Bigger programs
+
+| Malpy | Python |
+| --- | --- |
+| `koode open("a.txt") aayi f:` | `with open("a.txt") as f:` |
+| `pizhachaal KeyError aayi e:` | `except KeyError as e:` |
+| `pizhavu ValueError("thettu")` | `raise ValueError("thettu")` |
+| `samaantharam ith f():` | `async def f():` |
+| `x kaathirikku f() aanu` | `x = await f()` |
+| `nalkuka x` | `yield x` |
+| `numpy aayi np konduvaa` | `import numpy as np` |
+| `.vila il ninnu vila konduvaa` | `from .vila import vila` |
+| `urappu x > 0`, `kalayuka x[0]` | `assert x > 0`, `del x[0]` |
+| `pothu x`, `purathe x` | `global x`, `nonlocal x` |
+
 Every word also has a Malayalam-script form, and many accept other common spellings, such as
 `aanenkil`. The full list is in the `VOCABULARY` and `DRAWING` tables in [`runner/malpy.py`](runner/malpy.py).
 
@@ -178,6 +193,35 @@ python malpy.py to_mal malpy.py                      # Python to Malayalam
 ```
 
 There are more programs in [`examples`](examples).
+
+## Use it in a Python project
+
+```bash
+pip install git+https://github.com/what-the-sid/malpy
+malpy run program.mal
+```
+
+Install it from GitHub as shown: the `malpy` on PyPI is a different project.
+
+A program started with `malpy run` can import other `.mal` files. From Python, turn that on first:
+
+```python
+import malpy
+malpy.install()
+
+import vila      # loads vila.mal
+```
+
+A whole package can be written in Malpy. Name its files `.mal`, put the start of the package in
+`__init__.mal`, and add this `__init__.py` so that any Python program can import it:
+
+```python
+import malpy
+malpy.load_package(__name__)
+```
+
+Python caches the translated files, so only the first import is slow, and errors show your Malayalam
+line.
 
 ## Work on the project
 

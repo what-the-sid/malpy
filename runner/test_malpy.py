@@ -2,10 +2,13 @@
 
 import ast
 import contextlib
+import importlib
 import io
 import json
 import pathlib
 import sys
+import tempfile
+import traceback
 import types
 import unittest
 from unittest import mock
@@ -62,6 +65,21 @@ TO_PYTHON = {
     "kaanikyuka (a + b) * 2": "print((a + b) * 2)",
     "kaanikyuka": "print()",
     "pizhachaal ValueError as e:": "except ValueError as e:",
+    # bigger programs
+    "pizhavu ValueError(x)": "raise ValueError(x)",
+    "koode open(f) aayi g:": "with open(f) as g:",
+    "pizhachaal KeyError aayi e:": "except KeyError as e:",
+    "samaantharam ith f():": "async def f():",
+    "x kaathirikku f() aanu": "x = await f()",
+    "kaathirikku f() vitto": "return await f()",
+    "kaathirikku f() 5 aanengil:": "if await f() == 5:",
+    "nalkuka x": "yield x",
+    "numpy aayi np konduvaa": "import numpy as np",
+    "math il ninnu sqrt aayi s, pi konduvaa": "from math import sqrt as s, pi",
+    ".vila il ninnu vila konduvaa": "from .vila import vila",
+    ".. il ninnu vila aayi v konduvaa": "from .. import vila as v",
+    "urappu x == 5": "assert x == 5",
+    "kalayuka x[0]": "del x[0]",
     # text is never touched
     "kaanikyuka 'x 5 aanu'": "print('x 5 aanu')",
     'kaanikyuka "a"  # x 5 aanu': 'print("a")  # x 5 aanu',
@@ -137,6 +155,22 @@ class MalpyTest(unittest.TestCase):
                     self.assertTrue(any(step[0] == "line" for step in draw(code)))
                 else:
                     self.assertEqual(run(code), expected.read_text(encoding="utf-8"))
+
+    def test_import_mal_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            package = pathlib.Path(folder) / "pookkada"
+            package.mkdir()
+            (package / "__init__.py").write_text("import malpy\nmalpy.load_package(__name__)")
+            (package / "__init__.mal").write_text(".vila il ninnu vila konduvaa")
+            (package / "vila.mal").write_text("ith vila(n):\n    n * 5 vitto\n\nith pizha():\n    1 / 0 vitto")
+            with mock.patch.object(sys, "path", [folder, *sys.path]):
+                pookkada = importlib.import_module("pookkada")
+            self.assertEqual(pookkada.vila(3), 15)
+            try:
+                sys.modules["pookkada.vila"].pizha()
+            except ZeroDivisionError as error:
+                frame = traceback.extract_tb(error.__traceback__)[-1]
+            self.assertEqual((frame.lineno, frame.line), (5, "1 / 0 vitto"))
 
     def test_drawing_words(self):
         for mal, py in DRAWING_TO_PYTHON.items():
